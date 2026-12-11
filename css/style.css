@@ -1,0 +1,1727 @@
+/* ===== フォント ===== */
+@font-face {
+  font-family: 'Orbitron';
+  font-style: normal;
+  font-weight: 700 900;
+  font-display: swap;
+  src: url("../fonts/Orbitron.woff2") format('woff2');
+}
+
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/PressStart2P-cyrillic-ext.woff2") format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/PressStart2P-cyrillic.woff2") format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/PressStart2P-greek.woff2") format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/PressStart2P-latin-ext.woff2") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/PressStart2P-latin.woff2") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* 日本語 (UIで使う文字のみのサブセット) */
+@font-face {
+  font-family: 'DotGothic16';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/DotGothic16.woff2") format('woff2');
+}
+
+/* ===== トークン ===== */
+:root {
+  --font-pixel: 'Press Start 2P', 'DotGothic16', 'Hiragino Sans', 'Yu Gothic', monospace;
+  --font-title: 'Orbitron', sans-serif;
+
+  --c-text: #f3f0ff;
+  --c-cyan: #9dfcff;
+  --c-pink: #ff9dfb;
+  --c-line: #cfd3e6;
+  --c-muted: #7d7fa0;
+  --c-lime: #baff3d;
+
+  --bg-deep: #05000d;
+  --bg-app: radial-gradient(circle at 22% 8%, #35125e 0%, #150732 38%, #05000d 78%);
+  --chrome: linear-gradient(160deg, #f3f4fa 0%, #c7cadb 35%, #8b8fa8 60%, #5a5e73 100%);
+  --lime-fill: linear-gradient(160deg, #e4ff9d, #baff3d 55%, #7fbf1e);
+  /* メニューの FLIPTAC タイトルのグラデーション (分析画面の「最善」タグの枠にも使う) */
+  --title-grad: linear-gradient(135deg, #eafcff 0%, #c9d3ff 22%, #ff9dfb 48%, #9dfcff 72%, #eafcff 100%);
+
+  /* マーク色 (R,G,B) */
+  --mc-X: 255, 46, 196;
+  --mc-O: 41, 232, 255;
+  --mc-delta: 186, 255, 61;
+  --mc-hash: 255, 210, 61;
+  --mc-amp: 255, 138, 61;
+}
+
+.mark-X {
+  --mc: var(--mc-X);
+}
+
+.mark-O {
+  --mc: var(--mc-O);
+}
+
+.mark-delta {
+  --mc: var(--mc-delta);
+}
+
+.mark-hash {
+  --mc: var(--mc-hash);
+}
+
+.mark-amp {
+  --mc: var(--mc-amp);
+}
+
+/* ===== ベース ===== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  background: var(--bg-deep);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--bg-app);
+  background-attachment: fixed;
+  color: var(--c-text);
+  font-family: var(--font-pixel);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* 走査線 */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1px, transparent 2px, transparent 4px);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--c-cyan);
+  outline-offset: 3px;
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.screen {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+}
+
+/* ===== 八角形パーツ (.pix > .pix__face) =====
+   clip-path は自身の発光を切り取るため、発光は外側 (.pix) の filter で付ける */
+.pix {
+  --cut: 8px;
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+button.pix {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pix__face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid #000;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+
+/* ===== アイコンボタン ===== */
+.icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 2px solid var(--c-line);
+  background: rgba(255, 255, 255, 0.06);
+  color: #eafcff;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.icon-btn--sm {
+  width: 34px;
+  height: 34px;
+}
+
+.icon-btn .icon-slash {
+  display: none;
+}
+
+.icon-btn.is-muted .icon-wave {
+  display: none;
+}
+
+.icon-btn.is-muted .icon-slash {
+  display: block;
+  stroke: #ff5c8a;
+}
+
+.icon-btn--tl {
+  position: absolute;
+  top: 22px;
+  left: 22px;
+}
+
+.icon-btn--tr {
+  position: absolute;
+  top: 22px;
+  right: 22px;
+}
+
+@media (hover: hover) {
+  .icon-btn:hover {
+    border-color: var(--c-pink);
+    color: var(--c-pink);
+  }
+}
+
+/* ===== メニュー ===== */
+.screen--menu {
+  justify-content: center;
+  padding: 84px 22px 34px;
+  gap: 0;
+}
+
+.title {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: 54px;
+  line-height: 1.02;
+  letter-spacing: 1px;
+}
+
+.kern-wide {
+  letter-spacing: 0.10em;
+  /* 基本の 1px より広く。詰めたいなら負の値 (例: -0.05em) */
+}
+
+.title-chrome {
+  background: var(--title-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(3px 3px 0 #ff2ec4) drop-shadow(-2px -2px 0 #29e8ff);
+}
+
+.dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  pointer-events: none;
+}
+
+.dot--cyan {
+  top: 54px;
+  left: 26px;
+  width: 6px;
+  height: 6px;
+  background: #29e8ff;
+  box-shadow: 0 0 10px 3px rgba(41, 232, 255, 0.9);
+}
+
+.dot--magenta {
+  top: 120px;
+  right: 34px;
+  background: #ff2ec4;
+  box-shadow: 0 0 10px 3px rgba(255, 46, 196, 0.9);
+  animation: blink 2.4s infinite;
+}
+
+.dot--lime {
+  bottom: 220px;
+  left: 6px;
+  width: 4px;
+  height: 4px;
+  background: var(--c-lime);
+  box-shadow: 0 0 8px 2px rgba(186, 255, 61, 0.9);
+}
+
+.dot--yellow {
+  bottom: 300px;
+  right: 20px;
+  width: 4px;
+  height: 4px;
+  background: #ffd23d;
+  box-shadow: 0 0 8px 2px rgba(255, 210, 61, 0.9);
+  animation: blink 3s infinite;
+}
+
+@keyframes blink {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.settings {
+  width: 100%;
+  margin-top: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.group__label {
+  margin: 0 0 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 2px;
+  color: var(--c-cyan);
+}
+
+.group__note {
+  font-size: 10px;
+  letter-spacing: 0;
+  color: #6b6c85;
+}
+
+.btn-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* 選択ボタン */
+.opt {
+  flex: 1;
+  height: 42px;
+}
+
+.opt .pix__face {
+  font-size: 11px;
+  color: #2a2a35;
+  background: var(--chrome);
+}
+
+.opt.is-active {
+  filter: drop-shadow(0 0 6px rgba(186, 255, 61, 0.85));
+}
+
+.opt.is-active .pix__face {
+  background: var(--lime-fill);
+  color: #12210a;
+}
+
+@media (hover: hover) {
+  .opt:not(.is-active):hover .pix__face {
+    filter: brightness(1.12);
+  }
+}
+
+/* 席のタイル (PLAYER / CPU の切替とCPUのレベル)。大きさは人数によらず同じ。
+   6 列のグリッドで 1 タイルが 2 列ぶん: 2 人・4 人・5 人の 2 段目は左右に 1 列ずつ空けて中央に寄せる。
+   枠は PLAYER がマークの色、CPU が灰色 */
+.seats {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.seat {
+  --cut: 8px;
+  --frame: rgb(var(--mc));
+  grid-column: span 2;
+  height: 84px;
+}
+
+.seats[data-players="2"] .seat:nth-child(1),
+.seats[data-players="4"] .seat:nth-child(1),
+.seats[data-players="4"] .seat:nth-child(3),
+.seats[data-players="5"] .seat:nth-child(4) {
+  grid-column: 2 / span 2;
+}
+
+.seats[data-players="2"] .seat:nth-child(2),
+.seats[data-players="4"] .seat:nth-child(2),
+.seats[data-players="4"] .seat:nth-child(4),
+.seats[data-players="5"] .seat:nth-child(5) {
+  grid-column: 4 / span 2;
+}
+
+.seat.is-player {
+  filter: drop-shadow(0 0 6px rgba(var(--mc), 0.55));
+}
+
+.seat.is-cpu {
+  --frame: #6b6c85;
+}
+
+.seat__face {
+  position: relative;
+  flex-direction: column;
+  gap: 6px;
+  border: 3px solid var(--frame);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* タイル全体を押すと PLAYER / CPU が切り替わる。中身 (マーク・ラベル) はクリックを通す */
+.seat__toggle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.seat__toggle:focus-visible {
+  outline-offset: -6px;
+}
+
+@media (hover: hover) {
+  .seat__toggle:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+}
+
+.seat__mark {
+  position: relative;
+  pointer-events: none;
+  font-size: 26px;
+  line-height: 1;
+  color: rgb(var(--mc));
+  text-shadow: 2px 2px 0 #000, -2px 2px 0 #000, 2px -2px 0 #000, -2px -2px 0 #000;
+}
+
+.seat__label {
+  position: relative;
+  pointer-events: none;
+  font-size: 9px;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.seat.is-cpu .seat__label {
+  color: #c4c3dc;
+}
+
+/* CPU のタイルは右端の列をレベルの矢印に使うので、マークとラベルはその分だけ左に寄せる */
+.seat.is-cpu .seat__face {
+  padding-right: 38px;
+}
+
+/* レベルの矢印 (上 = 強く、下 = 弱く)。背景なしのドット絵の三角形だけを置く。
+   タイルの右端の列を上下に分け合い、列の半分ぜんぶを押せる範囲にして、スマホでも押し間違えないようにする。灰色、ホバーで黄緑 */
+.seat__step {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 38px;
+  display: flex;
+  flex-direction: column;
+  border-left: 2px solid var(--frame);
+}
+
+.seat__arrow {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #8b8fa8;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.seat__arrow:disabled {
+  color: #3a3a4c;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .seat__arrow:not(:disabled):hover {
+    color: var(--c-lime);
+  }
+}
+
+/* スライダー */
+.size-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.size-row__slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.size-row__ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  font-size: 8px;
+  color: var(--c-muted);
+}
+
+.size-row__value {
+  min-width: 5.5em;
+  text-align: right;
+  font-size: 16px;
+  color: var(--c-pink);
+  white-space: nowrap;
+}
+
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 14px;
+  margin: 6px 0 0;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border: 2px solid var(--c-line);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 26px;
+  border: 2px solid #000;
+  border-radius: 0;
+  background: linear-gradient(160deg, #f3f4fa, #8b8fa8 70%);
+  box-shadow: 0 0 10px 1px rgba(186, 255, 61, 0.5);
+}
+
+.slider::-moz-range-thumb {
+  width: 18px;
+  height: 22px;
+  border: 2px solid #000;
+  border-radius: 0;
+  background: linear-gradient(160deg, #f3f4fa, #8b8fa8 70%);
+  box-shadow: 0 0 10px 1px rgba(186, 255, 61, 0.5);
+}
+
+/* START */
+.start {
+  width: 100%;
+  height: 62px;
+  margin-top: 30px;
+  filter: drop-shadow(0 0 10px rgba(255, 46, 196, 0.55)) drop-shadow(0 0 10px rgba(41, 232, 255, 0.35));
+}
+
+.start .pix__face {
+  border-width: 3px;
+  background: linear-gradient(120deg, #ff2ec4 0%, #7c4dff 45%, #29e8ff 100%);
+}
+
+.start__text {
+  font-size: 18px;
+  letter-spacing: 3px;
+  color: #fff;
+  text-shadow: 2px 2px 0 #000, -2px 2px 0 #000, 2px -2px 0 #000, -2px -2px 0 #000;
+}
+
+.start.is-loading {
+  pointer-events: none;
+}
+
+.start.is-loading .start__text {
+  animation: blink 0.9s infinite;
+}
+
+@media (hover: hover) {
+  .start:hover .pix__face {
+    filter: brightness(1.1);
+  }
+}
+
+/* ===== 対局画面 ===== */
+.screen--game {
+  justify-content: flex-start;
+  padding: 26px 20px 24px;
+}
+
+.topbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar__title {
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: 2px;
+  background: linear-gradient(135deg, #eafcff, #ff9dfb 55%, #9dfcff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* HUD */
+.hud {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.chip {
+  --cut: 6px;
+  flex: 1;
+  height: 46px;
+  min-width: 0;
+}
+
+.chip .pix__face {
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.chip__mark {
+  font-size: 13px;
+  color: rgb(var(--mc));
+  text-shadow: 2px 2px 0 #000, -2px 2px 0 #000, 2px -2px 0 #000, -2px -2px 0 #000;
+}
+
+.chip__label {
+  font-size: 8px;
+  color: #8d8aa8;
+  white-space: nowrap;
+}
+
+.chip.is-turn {
+  animation: chip-pulse 1.8s infinite;
+}
+
+.chip.is-turn .pix__face {
+  background: rgba(var(--mc), 0.12);
+  border-color: rgb(var(--mc));
+}
+
+.chip.is-turn .chip__label {
+  color: #fff;
+}
+
+.chip.is-thinking .chip__label {
+  animation: blink 0.8s infinite;
+}
+
+.chip.is-out {
+  opacity: 0.35;
+}
+
+.chip.is-out .chip__mark {
+  text-decoration: line-through;
+}
+
+@keyframes chip-pulse {
+
+  0%,
+  100% {
+    filter: drop-shadow(0 0 3px rgba(var(--mc), 0.5));
+  }
+
+  50% {
+    filter: drop-shadow(0 0 9px rgba(var(--mc), 0.9));
+  }
+}
+
+/* 盤面 */
+/* 形勢バー: 手番表示の下の細いバー。各マークの区間の長さ = そのマークの推定勝率。
+   色は js/ui.js の renderAdvantage が、マーク色の明るさを勝率に応じて変えて設定する */
+.adv-bar {
+  width: 100%;
+  height: 2px;
+  margin-top: 10px;
+  margin-bottom: 15px;
+  display: flex;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.adv-bar.is-off {
+  visibility: hidden;
+}
+
+.adv-bar__seg {
+  flex: none;
+  height: 100%;
+  transition: width 0.45s ease, background-color 0.45s ease;
+}
+
+/* バーの高さ + 余白 (14px) を差し引いて、盤面の位置と大きさをバー追加前と同じに保つ */
+.board-wrap {
+  width: min(100%, calc(100dvh - 260px));
+  min-width: 200px;
+  margin-top: 8px;
+}
+
+.board {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(var(--size), 1fr);
+  gap: clamp(2px, calc(25px / var(--size)), 5px);
+  width: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.board-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.cell {
+  --cell: calc(100cqw / var(--size));
+  --cut: calc(var(--cell) * 0.1);
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-pixel);
+  cursor: default;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cell__face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.045);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+
+.cell__mark {
+  font-size: calc(var(--cell) * 0.42);
+  line-height: 1;
+  color: rgb(var(--mc, 255, 255, 255));
+  text-shadow: max(1px, calc(var(--cell) * 0.035)) max(1px, calc(var(--cell) * 0.035)) 0 #000,
+    calc(max(1px, calc(var(--cell) * 0.035)) * -1) max(1px, calc(var(--cell) * 0.035)) 0 #000,
+    max(1px, calc(var(--cell) * 0.035)) calc(max(1px, calc(var(--cell) * 0.035)) * -1) 0 #000,
+    calc(max(1px, calc(var(--cell) * 0.035)) * -1) calc(max(1px, calc(var(--cell) * 0.035)) * -1) 0 #000;
+}
+
+.cell__frame,
+.cell__badge {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+
+/* 過去の設置 */
+.cell--old .cell__face {
+  background: rgba(var(--mc), 0.25);
+  border-color: rgba(var(--mc), 0.5);
+}
+
+/* 直前の一手 */
+.cell--last {
+  animation: pulse-last 1.6s infinite;
+}
+
+.cell--last .cell__face {
+  background: rgba(var(--mc), 0.38);
+  border: 3px solid rgb(var(--mc));
+}
+
+.cell--last .cell__frame {
+  display: block;
+  inset: 0;
+  border: 2px solid rgba(255, 255, 255, 0.78);
+}
+
+.cell--last .cell__badge {
+  display: block;
+  top: 12%;
+  right: 12%;
+  width: max(4px, calc(var(--cell) * 0.12));
+  height: max(4px, calc(var(--cell) * 0.12));
+  background: rgb(var(--mc));
+  box-shadow: 0 0 6px 2px rgba(var(--mc), 0.7);
+}
+
+@keyframes pulse-last {
+
+  0%,
+  100% {
+    filter: drop-shadow(0 0 3px rgba(var(--mc), 0.45));
+  }
+
+  50% {
+    filter: drop-shadow(0 0 8px rgba(var(--mc), 0.85));
+  }
+}
+
+/* 設置可能マス */
+.cell--valid {
+  cursor: pointer;
+  filter: drop-shadow(0 0 5px rgba(var(--mc), 0.4));
+}
+
+.cell--valid .cell__face {
+  background: rgba(var(--mc), 0.15);
+  border: 2px solid rgba(var(--mc), 0.75);
+}
+
+@media (hover: hover) {
+  .cell--valid:hover .cell__face {
+    background: rgba(var(--mc), 0.55);
+  }
+}
+
+/* トースト */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 1500;
+  padding: 12px 18px;
+  font-size: 11px;
+  white-space: nowrap;
+  background: #150732;
+  border: 2px solid rgb(var(--mc, 207, 211, 230));
+  color: rgb(var(--mc, 207, 211, 230));
+  box-shadow: 0 0 12px rgba(var(--mc, 207, 211, 230), 0.5);
+  animation: toast-in 0.2s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ===== オーバーレイ / ダイアログ ===== */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 0, 13, 0.72);
+}
+
+.dialog {
+  --cut: 12px;
+  width: min(100%, 320px);
+  filter: drop-shadow(0 0 14px rgba(255, 46, 196, 0.45)) drop-shadow(0 0 14px rgba(41, 232, 255, 0.3));
+  animation: dialog-in 0.18s ease-out;
+}
+
+.dialog--wide {
+  width: min(100%, 380px);
+}
+
+.dialog__face {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  padding: 26px 22px 22px;
+  background: linear-gradient(160deg, #2a1450, #150732 70%);
+  border: 3px solid var(--c-line);
+}
+
+.dialog__title {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: 2px;
+  color: var(--c-cyan);
+}
+
+.dialog__title--result {
+  font-size: 24px;
+  line-height: 1.3;
+  color: rgb(var(--mc, 243, 244, 250));
+  text-shadow: 2px 2px 0 #000;
+}
+
+/* 結果の副題 (CPU のレベル)。タイトルとの間は dialog__face の gap を詰めて近づける */
+.dialog__sub {
+  margin: -8px 0 0;
+  text-align: center;
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #c9c6e6;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.dialog__body {
+  min-height: 160px;
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.dialog__text {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.9;
+  word-break: break-all;
+}
+
+.dialog__actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.dbtn {
+  --cut: 6px;
+  flex: 1;
+  height: 42px;
+}
+
+.dbtn .pix__face {
+  font-size: 10px;
+  background: var(--chrome);
+  color: #2a2a35;
+}
+
+.dbtn--primary .pix__face {
+  background: var(--lime-fill);
+  color: #12210a;
+}
+
+@media (hover: hover) {
+  .dbtn:hover .pix__face {
+    filter: brightness(1.12);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ===== ルール説明 (#rules-body) ===== */
+/* 背の低い画面でもはみ出さないよう、オーバーレイをスクロール可能にする */
+#rules-overlay {
+  overflow-y: auto;
+}
+
+#rules-overlay .dialog {
+  margin: auto;
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.rules__stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transition: opacity 0.3s;
+}
+
+.rules__stage.is-fading {
+  opacity: 0;
+}
+
+.rules__hud {
+  width: 150px;
+  margin-top: 0;
+}
+
+.rules__hud .chip {
+  height: 38px;
+}
+
+.rules__hud .chip.is-win .chip__label {
+  color: rgb(var(--mc));
+}
+
+.rules__board-wrap {
+  position: relative;
+  width: min(100%, 210px);
+}
+
+.rules__board {
+  pointer-events: none;
+}
+
+/* 勝者の表示。対局終了時の結果ダイアログ (.dialog) と同じ見た目で、ボタンは載せない */
+.rules__banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.rules__banner.is-on {
+  visibility: visible;
+}
+
+.rules__banner .dialog {
+  width: auto;
+  margin: 0;
+  animation: none;
+}
+
+.rules__banner.is-on .dialog {
+  animation: dialog-in 0.18s 0.2s ease-out backwards;
+}
+
+.rules__board .cell {
+  cursor: default;
+}
+
+/* 置けるマス: マス本体 (.cell__face) は灰色の空きマスのまま、その上に
+   対局画面の置けるマスと同じ見た目 (八角形・枠・背景) の層 (.cell::after) をぴったり重ねる。
+   出現の演出では灰色のマスの上に光るマスが現れる */
+.rules__board .cell {
+  position: relative;
+}
+
+.rules__board .cell--valid .cell__face {
+  background: rgba(255, 255, 255, 0.045);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+}
+
+.rules__board .cell--valid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(var(--mc), 0.15);
+  border: 2px solid rgba(var(--mc), 0.75);
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+
+/* 説明用の演出 */
+.demo-dim {
+  opacity: 0.45;
+}
+
+.demo-faint::after {
+  opacity: 0.4;
+}
+
+.demo-place .cell__face {
+  animation: demo-place 0.3s ease-out;
+}
+
+/* from だけを指定し、終わったら通常の見た目 (薄い表示なども含む) に戻す */
+.demo-appear {
+  animation: demo-appear-glow 0.35s var(--d, 0ms) ease-out backwards;
+}
+
+.demo-appear::after {
+  animation: demo-appear 0.35s var(--d, 0ms) ease-out backwards;
+}
+
+.demo-target {
+  filter: drop-shadow(0 0 8px rgba(var(--mc), 0.95));
+}
+
+.rules__board .demo-target::after {
+  border: 3px solid rgb(var(--mc));
+  animation: demo-blink 0.5s steps(2, jump-none) infinite;
+}
+
+/* 出現と点滅が重なるとき (animation は後の指定で上書きされるため両方書く) */
+.rules__board .demo-target.demo-appear::after {
+  animation: demo-appear 0.35s var(--d, 0ms) ease-out backwards, demo-blink 0.5s steps(2, jump-none) infinite;
+}
+
+/* 置けないマス: 赤くなって左右に小さく震える (支払いエラーのような「ブブッ」) */
+.demo-shake .cell__face {
+  animation: demo-shake 0.4s var(--d, 0ms) ease-in-out both;
+}
+
+@keyframes demo-place {
+  from {
+    transform: scale(1.35);
+    filter: brightness(1.8);
+  }
+
+  to {
+    transform: scale(1);
+    filter: none;
+  }
+}
+
+@keyframes demo-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@keyframes demo-appear-glow {
+  from {
+    filter: none;
+  }
+}
+
+@keyframes demo-blink {
+  0% {
+    background: rgba(var(--mc), 0.55);
+  }
+
+  100% {
+    background: rgba(var(--mc), 0.12);
+  }
+}
+
+@keyframes demo-shake {
+  0% {
+    transform: translateX(0);
+  }
+
+  15% {
+    transform: translateX(calc(var(--cell) * -0.08));
+    background: rgba(255, 60, 90, 0.7);
+    border-color: #ff3c5a;
+  }
+
+  35% {
+    transform: translateX(calc(var(--cell) * 0.08));
+  }
+
+  55% {
+    transform: translateX(calc(var(--cell) * -0.06));
+  }
+
+  75% {
+    transform: translateX(calc(var(--cell) * 0.04));
+    background: rgba(255, 60, 90, 0.7);
+    border-color: #ff3c5a;
+  }
+
+  100% {
+    transform: translateX(0);
+  }
+}
+
+/* ジャンプの矢印 */
+.rules__arrow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: rgb(var(--mc-X));
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px rgba(var(--mc-X), 0.9)) drop-shadow(1px 1px 0 #000);
+}
+
+.rules__arrow marker path {
+  fill: rgb(var(--mc-X));
+  stroke: none;
+}
+
+.rules__arrow-path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.rules__arrow.is-drawing .rules__arrow-path {
+  animation: demo-draw 0.6s ease-out both;
+}
+
+.rules__arrow.is-drawing marker path {
+  animation: demo-fade-in 0.2s 0.5s both;
+}
+
+@keyframes demo-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes demo-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* 文章 */
+.rules__copy {
+  width: 100%;
+  min-height: 62px;
+  text-align: center;
+  font-family: 'DotGothic16', var(--font-pixel);
+}
+
+.rules__head {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--c-cyan);
+  text-shadow: 2px 2px 0 #000;
+}
+
+.rules__text {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #d8d4f0;
+}
+
+/* ページ送り */
+.rules__nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+
+.rules__tri {
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  filter: drop-shadow(0 0 6px rgba(186, 255, 61, 0.7));
+}
+
+.rules__tri span {
+  display: block;
+  width: 22px;
+  height: 24px;
+  margin: auto;
+  background: var(--lime-fill);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.rules__tri--prev span {
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
+.rules__tri:disabled {
+  cursor: default;
+  filter: none;
+}
+
+.rules__tri:disabled span {
+  background: #2c2c3a;
+}
+
+@media (hover: hover) {
+  .rules__tri:not(:disabled):hover span {
+    filter: brightness(1.15);
+  }
+}
+
+.rules__dots {
+  display: flex;
+  gap: 8px;
+}
+
+.rules__dots span {
+  width: 8px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.rules__dots span.is-active {
+  background: var(--c-lime);
+  box-shadow: 0 0 6px 1px rgba(186, 255, 61, 0.8);
+}
+
+/* ===== モーション低減 ===== */
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* ===== 結果ダイアログの ANALYZE ===== */
+.dbtn--analyze {
+  flex: none;
+  margin-top: -8px;
+}
+
+.dbtn--analyze .pix__face {
+  background: linear-gradient(120deg, #9dfcff, #29e8ff 55%, #1aa6c4);
+  color: #06222b;
+}
+
+/* ===== 形勢グラフ (js/winrate-chart.js。調整パネルと分析画面で共用) ===== */
+.wrc__axis {
+  fill: #889;
+  font-size: 9px;
+}
+
+/* ===== 分析画面 (js/analysis-view.js) ===== */
+.screen--analysis {
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 26px 20px 40px;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.an-sub {
+  color: #a3a1c2;
+}
+
+.an-progress {
+  margin-top: 12px;
+  min-height: 1.7em;
+  text-align: right;
+  color: var(--c-muted);
+}
+
+.an-progress.is-busy {
+  color: var(--c-cyan);
+  animation: blink 1.2s infinite;
+}
+
+.an-chart {
+  cursor: pointer;
+}
+
+.an-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.an-chart .wrc__axis {
+  font-size: 8.7px;
+}
+
+.an-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: #a3a1c2;
+}
+
+.an-info {
+  margin-top: 8px;
+}
+
+.an-info__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.an-info b {
+  color: #fff;
+  font-weight: 400;
+}
+
+.an-mark {
+  color: rgb(var(--mc));
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+}
+
+.an-board-wrap {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.an-board .cell {
+  cursor: default;
+}
+
+/* いま手を選んでいない側のマーク: やや暗く、直前の手の点滅も止める */
+.an-board .cell.an-dim {
+  animation: none;
+  filter: none;
+}
+
+.an-board .cell.an-dim .cell__face {
+  filter: brightness(0.5) saturate(0.75);
+}
+
+/* 候補手の評価: --ev (R,G,B) は js/analysis-view.js が候補手ごとに設定する */
+.cell__eval {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--cell) * 0.3);
+  line-height: 1;
+  color: rgb(var(--ev, 255, 255, 255));
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+  pointer-events: none;
+}
+
+.an-cand .cell__face {
+  background: rgba(var(--ev, 255, 255, 255), 0.2);
+  border: 2px solid rgba(var(--ev, 255, 255, 255), 0.6);
+}
+
+.an-board--colors .an-cand .cell__face {
+  background: rgba(var(--ev, 255, 255, 255), 0.55);
+}
+
+.an-cand.is-pending .cell__face {
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px dashed rgba(255, 255, 255, 0.3);
+}
+
+/* 選んだ手: 手番のマークの色の枠 */
+.an-cand.is-played .cell__face {
+  border: max(3px, calc(var(--cell) * 0.08)) solid rgb(var(--mc));
+}
+
+/* 最善手: 白い印 */
+.an-cand.is-best {
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.55));
+}
+
+.an-cand.is-best .cell__badge {
+  display: block;
+  top: 9%;
+  right: 9%;
+  width: max(4px, calc(var(--cell) * 0.15));
+  height: max(4px, calc(var(--cell) * 0.15));
+  background: #fff;
+  box-shadow: 0 0 5px 1px rgba(255, 255, 255, 0.8);
+}
+
+.an-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 8px;
+  color: #a3a1c2;
+}
+
+.an-legend__best::before,
+.an-legend__played::before {
+  content: '';
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 5px;
+}
+
+.an-legend__best::before {
+  width: 7px;
+  height: 7px;
+  background: #fff;
+  box-shadow: 0 0 5px 1px rgba(255, 255, 255, 0.8);
+}
+
+.an-legend__played::before {
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgb(var(--mc, 255, 157, 251));
+}
+
+.an-nav {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.an-nav__btn {
+  height: 40px;
+}
+
+.an-nav__btn .pix__face {
+  font-size: 11px;
+}
+
+.an-nav__btn:disabled {
+  cursor: default;
+}
+
+.an-nav__btn:disabled .pix__face {
+  background: #17171f;
+  border-color: #26262f;
+  color: #4a4a5c;
+  filter: none;
+}
+
+.an-section {
+  margin-top: 24px;
+}
+
+.an-move__head,
+.an-tp__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.an-move__head {
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+
+.an-grade {
+  white-space: nowrap;
+  -webkit-text-stroke: 0.3px currentColor;
+}
+
+.an-cands {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.an-cands li {
+  display: grid;
+  grid-template-columns: 5.6em 1fr 3.6em;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 3px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.an-cands__track {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.an-cands__bar {
+  display: block;
+  height: 100%;
+}
+
+.an-cands__prob {
+  text-align: right;
+}
+
+.an-cands__tags {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #a3a1c2;
+}
+
+.an-cands__tags:empty {
+  display: none;
+}
+
+.an-tag {
+  padding: 0 5px;
+  border: 1px solid currentColor;
+}
+
+.an-tag--best {
+  color: #fff;
+  border: 2px solid;
+  border-image: var(--title-grad) 1;
+}
+
+.an-tag--played {
+  color: rgb(var(--mc));
+}
+
+.an-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-bottom: 6px;
+}
+
+/* 1 列目 (あなた / CPU) は固定幅、残りの列は文字数によらず等幅 */
+.an-table tr:first-child th:first-child {
+  width: 83px;
+}
+
+.an-table th,
+.an-table td {
+  padding: 4px 2px;
+  text-align: center;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.an-table tr:first-child th {
+  font-size: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.an-table tr th:first-child {
+  text-align: left;
+}
+
+.an-turning {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.an-tp {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  text-align: left;
+  line-height: 1.7;
+  background: rgba(255, 255, 255, 0.04);
+  border: 2px solid rgba(255, 210, 61, 0.45);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.an-tp.is-current {
+  border-color: #ffd23d;
+  background: rgba(255, 210, 61, 0.1);
+}
+
+@media (hover: hover) {
+  .an-tp:hover {
+    border-color: #ffd23d;
+  }
+}
+
+.an-note {
+  margin: 24px 0 0;
+  color: var(--c-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .an-progress.is-busy {
+    animation: none;
+  }
+}

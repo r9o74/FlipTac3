@@ -1,0 +1,656 @@
+{
+ "model": "training/runs/5x5_b/model_0060.pt",
+ "ab_nodes": 20000,
+ "games_per_side": 100,
+ "elapsed_s": 15373.216020822525,
+ "rows": [
+  {
+   "size": 5,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 92,
+   "mean_plies": 24.24
+  },
+  {
+   "size": 5,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 42,
+   "mean_plies": 22.48
+  },
+  {
+   "size": 5,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 100,
+   "mean_plies": 19.48
+  },
+  {
+   "size": 5,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 98,
+   "mean_plies": 18.9
+  },
+  {
+   "size": 5,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 67,
+   "mean_plies": 23.11
+  },
+  {
+   "size": 5,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 23,
+   "mean_plies": 21.97
+  },
+  {
+   "size": 5,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 96,
+   "mean_plies": 19.42
+  },
+  {
+   "size": 5,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 86,
+   "mean_plies": 18.98
+  },
+  {
+   "size": 5,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 18.12
+  },
+  {
+   "size": 5,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 18.6
+  },
+  {
+   "size": 5,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 64,
+   "mean_plies": 20.38
+  },
+  {
+   "size": 5,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 64,
+   "mean_plies": 20.56
+  },
+  {
+   "size": 7,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 18,
+   "mean_plies": 39.62
+  },
+  {
+   "size": 7,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 18,
+   "mean_plies": 39.38
+  },
+  {
+   "size": 7,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 97,
+   "mean_plies": 37.13
+  },
+  {
+   "size": 7,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 97,
+   "mean_plies": 35.91
+  },
+  {
+   "size": 7,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 2,
+   "mean_plies": 35.5
+  },
+  {
+   "size": 7,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 9,
+   "mean_plies": 36.45
+  },
+  {
+   "size": 7,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 86,
+   "mean_plies": 34.84
+  },
+  {
+   "size": 7,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 82,
+   "mean_plies": 34.92
+  },
+  {
+   "size": 7,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 29.94
+  },
+  {
+   "size": 7,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 30.08
+  },
+  {
+   "size": 7,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 69,
+   "mean_plies": 37.29
+  },
+  {
+   "size": 7,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 69,
+   "mean_plies": 34.67
+  },
+  {
+   "size": 9,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 10,
+   "mean_plies": 58.22
+  },
+  {
+   "size": 9,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 3,
+   "mean_plies": 58.25
+  },
+  {
+   "size": 9,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 81,
+   "mean_plies": 58.55
+  },
+  {
+   "size": 9,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 79,
+   "mean_plies": 56.45
+  },
+  {
+   "size": 9,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 4,
+   "mean_plies": 52.18
+  },
+  {
+   "size": 9,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 52.46
+  },
+  {
+   "size": 9,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 64,
+   "mean_plies": 54.72
+  },
+  {
+   "size": 9,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 56,
+   "mean_plies": 55.9
+  },
+  {
+   "size": 9,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 43.18
+  },
+  {
+   "size": 9,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 1,
+   "mean_plies": 42.25
+  },
+  {
+   "size": 9,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 70,
+   "mean_plies": 56.78
+  },
+  {
+   "size": 9,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 64,
+   "mean_plies": 59.8
+  },
+  {
+   "size": 11,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 77.5
+  },
+  {
+   "size": 11,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 4,
+   "mean_plies": 79.26
+  },
+  {
+   "size": 11,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 74,
+   "mean_plies": 81.26
+  },
+  {
+   "size": 11,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 64,
+   "mean_plies": 80.08
+  },
+  {
+   "size": 11,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 2,
+   "mean_plies": 69.18
+  },
+  {
+   "size": 11,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 1,
+   "mean_plies": 67.59
+  },
+  {
+   "size": 11,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 70,
+   "mean_plies": 73.38
+  },
+  {
+   "size": 11,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 73,
+   "mean_plies": 70.51
+  },
+  {
+   "size": 11,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 1,
+   "mean_plies": 60.53
+  },
+  {
+   "size": 11,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 1,
+   "mean_plies": 58.47
+  },
+  {
+   "size": 11,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 77,
+   "mean_plies": 86.71
+  },
+  {
+   "size": 11,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 82,
+   "mean_plies": 84.34
+  },
+  {
+   "size": 13,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 99.76
+  },
+  {
+   "size": 13,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 1,
+   "mean_plies": 95.27
+  },
+  {
+   "size": 13,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 72,
+   "mean_plies": 100.38
+  },
+  {
+   "size": 13,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 77,
+   "mean_plies": 100.59
+  },
+  {
+   "size": 13,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 88.42
+  },
+  {
+   "size": 13,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 87.98
+  },
+  {
+   "size": 13,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 75,
+   "mean_plies": 93.43
+  },
+  {
+   "size": 13,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 68,
+   "mean_plies": 93.96
+  },
+  {
+   "size": 13,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 1,
+   "mean_plies": 71.49
+  },
+  {
+   "size": 13,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 66.88
+  },
+  {
+   "size": 13,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 73,
+   "mean_plies": 125.97
+  },
+  {
+   "size": 13,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 70,
+   "mean_plies": 123.22
+  },
+  {
+   "size": 15,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 3,
+   "mean_plies": 120.69
+  },
+  {
+   "size": 15,
+   "bot": "nn5_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 119.74
+  },
+  {
+   "size": 15,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 79,
+   "mean_plies": 117.13
+  },
+  {
+   "size": 15,
+   "bot": "nn5_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 77,
+   "mean_plies": 114.23
+  },
+  {
+   "size": 15,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 1,
+   "mean_plies": 109.83
+  },
+  {
+   "size": 15,
+   "bot": "nn5_policy",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 111.34
+  },
+  {
+   "size": 15,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 73,
+   "mean_plies": 115.63
+  },
+  {
+   "size": 15,
+   "bot": "nn5_policy",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 71,
+   "mean_plies": 120.41
+  },
+  {
+   "size": 15,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 86.18
+  },
+  {
+   "size": 15,
+   "bot": "search_mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 0,
+   "mean_plies": 85.22
+  },
+  {
+   "size": 15,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 76,
+   "mean_plies": 163.42
+  },
+  {
+   "size": 15,
+   "bot": "search_mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 77,
+   "mean_plies": 157.01
+  }
+ ]
+}

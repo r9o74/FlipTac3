@@ -1,0 +1,95 @@
+{
+ "ab_nodes": 20000,
+ "games_per_side": 100,
+ "elapsed_s": 184.59506392478943,
+ "rows": [
+  {
+   "size": 9,
+   "model": "nn7",
+   "path": "runs/7x7_a/model_0130.pt",
+   "kind": "mcts128",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 36,
+   "mean_plies": 65.12
+  },
+  {
+   "size": 9,
+   "model": "nn7",
+   "path": "runs/7x7_a/model_0130.pt",
+   "kind": "mcts128",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 37,
+   "mean_plies": 66.81
+  },
+  {
+   "size": 9,
+   "model": "nn7",
+   "path": "runs/7x7_a/model_0130.pt",
+   "kind": "mcts128",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 98,
+   "mean_plies": 58.0
+  },
+  {
+   "size": 9,
+   "model": "nn7",
+   "path": "runs/7x7_a/model_0130.pt",
+   "kind": "mcts128",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 92,
+   "mean_plies": 58.98
+  },
+  {
+   "size": 9,
+   "model": "nn7",
+   "path": "runs/7x7_a/model_0130.pt",
+   "kind": "policy",
+   "opponent": "ab20k",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 7,
+   "mean_plies": 58.99
+  },
+  {
+   "size": 9,
+   "model": "nn7",
+   "path": "runs/7x7_a/model_0130.pt",
+   "kind": "policy",
+   "opponent": "ab20k",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 4,
+   "mean_plies": 59.72
+  },
+  {
+   "size": 9,
+   "model": "nn7",
+   "path": "runs/7x7_a/model_0130.pt",
+   "kind": "policy",
+   "opponent": "lv2",
+   "bot_side": "first",
+   "games": 100,
+   "wins": 87,
+   "mean_plies": 60.05
+  },
+  {
+   "size": 9,
+   "model": "nn7",
+   "path": "runs/7x7_a/model_0130.pt",
+   "kind": "policy",
+   "opponent": "lv2",
+   "bot_side": "second",
+   "games": 100,
+   "wins": 77,
+   "mean_plies": 59.15
+  }
+ ]
+}

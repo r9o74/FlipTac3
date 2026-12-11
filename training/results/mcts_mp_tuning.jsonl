@@ -1,0 +1,28 @@
+{"size": 5, "players": 3, "test": "policy:zs", "opp": "greedy", "games": 300, "wins": 142, "wins_by_seat": [51, 41, 50], "mean_plies": 21.526666666666667}
+{"size": 5, "players": 4, "test": "policy:zs", "opp": "greedy", "games": 300, "wins": 83, "wins_by_seat": [19, 22, 22, 20], "mean_plies": 22.516666666666666}
+{"size": 5, "players": 5, "test": "policy:zs", "opp": "greedy", "games": 300, "wins": 52, "wins_by_seat": [17, 12, 4, 9, 10], "mean_plies": 23.633333333333333}
+{"size": 5, "players": 3, "test": "mcts:zs:c=0.375", "opp": "greedy", "games": 300, "wins": 199, "wins_by_seat": [68, 63, 68], "mean_plies": 21.55}
+{"size": 5, "players": 4, "test": "mcts:zs:c=0.375", "opp": "greedy", "games": 300, "wins": 113, "wins_by_seat": [29, 33, 28, 23], "mean_plies": 22.783333333333335}
+{"size": 5, "players": 5, "test": "mcts:zs:c=0.375", "opp": "greedy", "games": 300, "wins": 87, "wins_by_seat": [21, 22, 15, 15, 14], "mean_plies": 23.663333333333334}
+{"size": 5, "players": 3, "test": "mcts:zs:c=0.75", "opp": "greedy", "games": 300, "wins": 193, "wins_by_seat": [68, 65, 60], "mean_plies": 21.34}
+{"size": 5, "players": 4, "test": "mcts:zs:c=0.75", "opp": "greedy", "games": 300, "wins": 120, "wins_by_seat": [27, 34, 36, 23], "mean_plies": 22.95}
+{"size": 5, "players": 5, "test": "mcts:zs:c=0.75", "opp": "greedy", "games": 300, "wins": 74, "wins_by_seat": [22, 13, 13, 11, 15], "mean_plies": 23.60333333333333}
+{"size": 5, "players": 3, "test": "mcts:zs:c=1.5", "opp": "greedy", "games": 300, "wins": 174, "wins_by_seat": [59, 60, 55], "mean_plies": 21.373333333333335}
+{"size": 5, "players": 4, "test": "mcts:zs:c=1.5", "opp": "greedy", "games": 300, "wins": 122, "wins_by_seat": [33, 28, 34, 27], "mean_plies": 22.926666666666666}
+{"size": 5, "players": 5, "test": "mcts:zs:c=1.5", "opp": "greedy", "games": 300, "wins": 80, "wins_by_seat": [19, 21, 14, 13, 13], "mean_plies": 23.666666666666668}
+{"size": 5, "players": 3, "test": "mcts:zs:c=0.75,fpu=0", "opp": "greedy", "games": 300, "wins": 175, "wins_by_seat": [67, 59, 49], "mean_plies": 21.506666666666668}
+{"size": 5, "players": 4, "test": "mcts:zs:c=0.75,fpu=0", "opp": "greedy", "games": 300, "wins": 108, "wins_by_seat": [33, 28, 27, 20], "mean_plies": 22.816666666666666}
+{"size": 5, "players": 5, "test": "mcts:zs:c=0.75,fpu=0", "opp": "greedy", "games": 300, "wins": 88, "wins_by_seat": [21, 20, 17, 15, 15], "mean_plies": 23.773333333333333}
+{"size": 5, "players": 3, "test": "mcts:zs:c=0.75,fpu=0.2", "opp": "greedy", "games": 300, "wins": 193, "wins_by_seat": [71, 63, 59], "mean_plies": 21.506666666666668}
+{"size": 5, "players": 4, "test": "mcts:zs:c=0.75,fpu=0.2", "opp": "greedy", "games": 300, "wins": 113, "wins_by_seat": [33, 28, 27, 25], "mean_plies": 22.956666666666667}
+{"size": 5, "players": 5, "test": "mcts:zs:c=0.75,fpu=0.2", "opp": "greedy", "games": 300, "wins": 79, "wins_by_seat": [16, 22, 16, 14, 11], "mean_plies": 23.633333333333333}
+{"size": 5, "players": 3, "test": "mcts:zs:sims=32", "opp": "greedy", "games": 300, "wins": 191, "wins_by_seat": [70, 64, 57], "mean_plies": 21.453333333333333}
+{"size": 5, "players": 4, "test": "mcts:zs:sims=32", "opp": "greedy", "games": 300, "wins": 102, "wins_by_seat": [30, 20, 29, 23], "mean_plies": 22.913333333333334}
+{"size": 5, "players": 5, "test": "mcts:zs:sims=32", "opp": "greedy", "games": 300, "wins": 69, "wins_by_seat": [17, 18, 16, 9, 9], "mean_plies": 23.643333333333334}
+{"size": 5, "players": 3, "test": "mcts:zs:sims=512", "opp": "greedy", "games": 300, "wins": 180, "wins_by_seat": [59, 68, 53], "mean_plies": 21.406666666666666}
+{"size": 5, "players": 4, "test": "mcts:zs:sims=512", "opp": "greedy", "games": 300, "wins": 118, "wins_by_seat": [31, 35, 28, 24], "mean_plies": 22.91}
+{"size": 5, "players": 5, "test": "mcts:zs:sims=512", "opp": "greedy", "games": 300, "wins": 90, "wins_by_seat": [27, 21, 14, 12, 16], "mean_plies": 23.64666666666667}
+{"size": 7, "players": 3, "test": "policy:zs", "opp": "greedy", "games": 300, "wins": 204, "wins_by_seat": [64, 70, 70], "mean_plies": 39.31333333333333}
+{"size": 7, "players": 4, "test": "policy:zs", "opp": "greedy", "games": 300, "wins": 134, "wins_by_seat": [28, 35, 38, 33], "mean_plies": 41.25666666666667}
+{"size": 7, "players": 5, "test": "policy:zs", "opp": "greedy", "games": 300, "wins": 98, "wins_by_seat": [22, 11, 22, 20, 23], "mean_plies": 43.193333333333335}
+{"size": 7, "players": 3, "test": "mcts:zs:c=0.375", "opp": "greedy", "games": 300, "wins": 245, "wins_by_seat": [89, 71, 85], "mean_plies": 38.916666666666664}

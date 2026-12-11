@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#05000d">
+    <title>FlipTac</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+    <script type="module" src="js/main.js"></script>
+</head>
+
+<body>
+    <main class="app">
+
+        <!-- メニュー画面 -->
+        <section id="menu-screen" class="screen screen--menu">
+            <span class="dot dot--cyan" aria-hidden="true"></span>
+            <span class="dot dot--magenta" aria-hidden="true"></span>
+            <span class="dot dot--lime" aria-hidden="true"></span>
+            <span class="dot dot--yellow" aria-hidden="true"></span>
+
+            <button id="sound-toggle-menu" class="icon-btn icon-btn--tl" type="button" aria-label="効果音 オン/オフ">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"
+                    aria-hidden="true">
+                    <path d="M3 9v6h4l5 5V4L7 9H3z" />
+                    <path class="icon-wave" d="M16 8.5a5 5 0 0 1 0 7" />
+                    <path class="icon-slash" d="M3 3l18 18" />
+                </svg>
+            </button>
+            <button id="rules-open-menu" class="icon-btn icon-btn--tr" type="button" aria-label="ルール">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6"
+                    aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.8-2.2 2-2.5 3.5" />
+                    <circle cx="12" cy="17" r="0.6" fill="currentColor" />
+                </svg>
+            </button>
+
+            <h1 class="title title-chrome"><span class="kern-wide">FLIP</span><br>TAC</h1>
+            <div class="settings">
+                <div class="group">
+                    <h2 class="group__label"><span>PLAYERS</span></h2>
+                    <div id="players-group" class="btn-row" role="radiogroup" aria-label="プレイヤー人数">
+                        <button class="pix opt" type="button" role="radio" data-value="2" aria-label="2人"><span
+                                class="pix__face">2</span></button>
+                        <button class="pix opt" type="button" role="radio" data-value="3" aria-label="3人"><span
+                                class="pix__face">3</span></button>
+                        <button class="pix opt" type="button" role="radio" data-value="4" aria-label="4人"><span
+                                class="pix__face">4</span></button>
+                        <button class="pix opt" type="button" role="radio" data-value="5" aria-label="5人"><span
+                                class="pix__face">5</span></button>
+                    </div>
+                </div>
+
+                <!-- 席のタイル (中身は js/ui.js が描画)。マークを押すと PLAYER / CPU が切り替わり、CPU は Lv の矢印で強さを変える -->
+                <div class="group">
+                    <h2 class="group__label"><span>PLAYER / CPU</span></h2>
+                    <div id="seats" class="seats" data-players="2"></div>
+                </div>
+
+                <div class="group">
+                    <h2 class="group__label"><label for="size-slider">BOARD SIZE</label><span id="size-note"
+                            class="group__note" hidden></span></h2>
+                    <div class="size-row">
+                        <div class="size-row__slider">
+                            <input id="size-slider" class="slider" type="range" min="5" max="9" step="1" value="5">
+                            <div class="size-row__ends"><span id="size-min">5×5</span><span id="size-max">9×9</span>
+                            </div>
+                        </div>
+                        <output id="size-display" class="size-row__value" for="size-slider">5×5</output>
+                    </div>
+                </div>
+            </div>
+
+            <button id="start-button" class="pix start" type="button"><span class="pix__face"><span
+                        class="start__text">START</span></span></button>
+        </section>
+
+        <!-- 対局画面 -->
+        <section id="game-screen" class="screen screen--game" hidden>
+            <header class="topbar">
+                <button id="return-to-menu" class="icon-btn icon-btn--sm" type="button" aria-label="メニューに戻る">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6"
+                        aria-hidden="true">
+                        <path d="M3 12l9-9 9 9" />
+                        <path d="M6 10v10h12V10" />
+                    </svg>
+                </button>
+                <div class="topbar__title">FLIPTAC</div>
+                <button id="sound-toggle-game" class="icon-btn icon-btn--sm" type="button" aria-label="効果音 オン/オフ">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4"
+                        aria-hidden="true">
+                        <path d="M3 9v6h4l5 5V4L7 9H3z" />
+                        <path class="icon-wave" d="M16 8.5a5 5 0 0 1 0 7" />
+                        <path class="icon-slash" d="M3 3l18 18" />
+                    </svg>
+                </button>
+            </header>
+
+            <div id="hud" class="hud" aria-label="手番"></div>
+            <div id="advantage-bar" class="adv-bar" role="img" aria-label="形勢"></div>
+
+            <div class="board-wrap">
+                <div id="board" class="board" role="group" aria-label="盤面"></div>
+                <div class="board-tools">
+                    <button id="rules-open-game" class="icon-btn icon-btn--sm" type="button" aria-label="ルール">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                            stroke-width="2.6" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.8-2.2 2-2.5 3.5" />
+                            <circle cx="12" cy="17" r="0.6" fill="currentColor" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+        </section>
+
+        <!-- 対局分析 (中身は js/analysis-view.js が描画) -->
+        <section id="analysis-screen" class="screen screen--analysis" hidden>
+            <header class="topbar">
+                <button id="analysis-back" class="icon-btn icon-btn--sm" type="button" aria-label="結果に戻る">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6"
+                        aria-hidden="true">
+                        <path d="M15 4l-8 8 8 8" />
+                    </svg>
+                </button>
+                <div class="topbar__title">ANALYSIS</div>
+                <button id="sound-toggle-analysis" class="icon-btn icon-btn--sm" type="button"
+                    aria-label="効果音 オン/オフ">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4"
+                        aria-hidden="true">
+                        <path d="M3 9v6h4l5 5V4L7 9H3z" />
+                        <path class="icon-wave" d="M16 8.5a5 5 0 0 1 0 7" />
+                        <path class="icon-slash" d="M3 3l18 18" />
+                    </svg>
+                </button>
+            </header>
+
+            <div id="an-progress" class="an-progress" role="status" aria-live="polite"></div>
+            <div id="an-chart" class="an-chart"></div>
+            <div id="an-info" class="an-info"></div>
+
+            <div class="an-board-wrap">
+                <div id="an-board" class="board an-board" role="img" aria-label="分析中の盤面"></div>
+            </div>
+            <div class="an-legend"><span>数字と色: その手を打った後の勝率 (緑ほど良く、赤ほど悪い)</span><span
+                    class="an-legend__best">最善手</span><span id="an-legend-played" class="an-legend__played">選んだ手</span></div>
+
+            <nav class="an-nav" aria-label="手送り">
+                <button id="an-first" class="pix dbtn an-nav__btn" type="button" aria-label="最初へ"><span
+                        class="pix__face">|&lt;</span></button>
+                <button id="an-prev" class="pix dbtn an-nav__btn" type="button" aria-label="1 手戻る"><span
+                        class="pix__face">&lt;</span></button>
+                <button id="an-next" class="pix dbtn an-nav__btn" type="button" aria-label="1 手進む"><span
+                        class="pix__face">&gt;</span></button>
+                <button id="an-last" class="pix dbtn an-nav__btn" type="button" aria-label="最後へ"><span
+                        class="pix__face">&gt;|</span></button>
+            </nav>
+
+            <section class="an-section" aria-labelledby="an-move-title">
+                <h2 id="an-move-title" class="group__label">MOVE</h2>
+                <div id="an-move" class="an-move"></div>
+            </section>
+            <section class="an-section" aria-labelledby="an-summary-title">
+                <h2 id="an-summary-title" class="group__label">SUMMARY</h2>
+                <div id="an-summary" class="an-summary"></div>
+            </section>
+            <section class="an-section" aria-labelledby="an-turning-title">
+                <h2 id="an-turning-title" class="group__label">TURNING POINTS</h2>
+                <div id="an-turning" class="an-turning"></div>
+            </section>
+            <p class="an-note">勝率は αβ 探索 (局面ごとに <span id="an-budget">25,000</span> ノード) による推定値です。最善手も推定で、読み切った手だけは勝敗が確定しています。マスの位置は (行,列) で表します。</p>
+        </section>
+    </main>
+
+    <!-- 結果ダイアログ -->
+    <div id="result-overlay" class="overlay" hidden>
+        <div class="pix dialog" role="dialog" aria-modal="true" aria-labelledby="result-title">
+            <div class="pix__face dialog__face">
+                <h2 id="result-title" class="dialog__title dialog__title--result"></h2>
+                <p id="result-sub" class="dialog__sub" hidden></p>
+                <div class="dialog__actions">
+                    <button id="replay-button" class="pix dbtn dbtn--primary" type="button"><span
+                            class="pix__face">REPLAY</span></button>
+                    <button id="result-menu-button" class="pix dbtn" type="button"><span
+                            class="pix__face">MENU</span></button>
+                </div>
+                <button id="analyze-button" class="pix dbtn dbtn--analyze" type="button"><span
+                        class="pix__face">ANALYZE</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ルール (本文は js/rules-help.js が描画) -->
+    <div id="rules-overlay" class="overlay" hidden>
+        <div class="pix dialog dialog--wide" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+            <div class="pix__face dialog__face">
+                <h2 id="rules-title" class="dialog__title">RULES</h2>
+                <div id="rules-body"></div>
+                <div class="dialog__actions">
+                    <button id="rules-close" class="pix dbtn dbtn--primary" type="button"><span
+                            class="pix__face">CLOSE</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- メッセージ (エラー表示用) -->
+    <div id="message-overlay" class="overlay" hidden>
+        <div class="pix dialog" role="alertdialog" aria-modal="true" aria-labelledby="message-title"
+            aria-describedby="message-body">
+            <div class="pix__face dialog__face">
+                <h2 id="message-title" class="dialog__title"></h2>
+                <p id="message-body" class="dialog__text"></p>
+                <div class="dialog__actions">
+                    <button id="message-ok" class="pix dbtn dbtn--primary" type="button"><span
+                            class="pix__face">OK</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>

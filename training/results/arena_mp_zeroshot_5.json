@@ -1,0 +1,128 @@
+[
+ {
+  "size": 5,
+  "players": 3,
+  "test": "policy:runs/5x5_b/model_0060.pt",
+  "opp": "greedy",
+  "games": 600,
+  "wins": 286,
+  "wins_by_seat": [
+   99,
+   101,
+   86
+  ],
+  "games_by_seat": [
+   200,
+   200,
+   200
+  ],
+  "mean_plies": 21.426666666666666
+ },
+ {
+  "size": 5,
+  "players": 4,
+  "test": "policy:runs/5x5_b/model_0060.pt",
+  "opp": "greedy",
+  "games": 600,
+  "wins": 155,
+  "wins_by_seat": [
+   34,
+   41,
+   47,
+   33
+  ],
+  "games_by_seat": [
+   150,
+   150,
+   150,
+   150
+  ],
+  "mean_plies": 22.645
+ },
+ {
+  "size": 5,
+  "players": 5,
+  "test": "policy:runs/5x5_b/model_0060.pt",
+  "opp": "greedy",
+  "games": 600,
+  "wins": 104,
+  "wins_by_seat": [
+   25,
+   25,
+   23,
+   12,
+   19
+  ],
+  "games_by_seat": [
+   120,
+   120,
+   120,
+   120,
+   120
+  ],
+  "mean_plies": 23.625
+ },
+ {
+  "size": 5,
+  "players": 3,
+  "test": "policy:runs/5x5_b/model_0060.pt",
+  "opp": "random",
+  "games": 600,
+  "wins": 397,
+  "wins_by_seat": [
+   140,
+   130,
+   127
+  ],
+  "games_by_seat": [
+   200,
+   200,
+   200
+  ],
+  "mean_plies": 21.435
+ },
+ {
+  "size": 5,
+  "players": 4,
+  "test": "policy:runs/5x5_b/model_0060.pt",
+  "opp": "random",
+  "games": 600,
+  "wins": 271,
+  "wins_by_seat": [
+   68,
+   64,
+   75,
+   64
+  ],
+  "games_by_seat": [
+   150,
+   150,
+   150,
+   150
+  ],
+  "mean_plies": 23.3
+ },
+ {
+  "size": 5,
+  "players": 5,
+  "test": "policy:runs/5x5_b/model_0060.pt",
+  "opp": "random",
+  "games": 600,
+  "wins": 226,
+  "wins_by_seat": [
+   60,
+   44,
+   37,
+   45,
+   40
+  ],
+  "games_by_seat": [
+   120,
+   120,
+   120,
+   120,
+   120
+  ],
+  "mean_plies": 24.128333333333334
+ }
+]

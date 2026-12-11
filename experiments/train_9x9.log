@@ -1,0 +1,51 @@
+20/800 chunks, 30s
+40/800 chunks, 59s
+60/800 chunks, 98s
+80/800 chunks, 138s
+100/800 chunks, 171s
+120/800 chunks, 207s
+140/800 chunks, 248s
+160/800 chunks, 291s
+180/800 chunks, 319s
+200/800 chunks, 352s
+220/800 chunks, 398s
+240/800 chunks, 444s
+260/800 chunks, 473s
+280/800 chunks, 508s
+300/800 chunks, 556s
+320/800 chunks, 606s
+340/800 chunks, 643s
+360/800 chunks, 679s
+380/800 chunks, 727s
+400/800 chunks, 775s
+420/800 chunks, 775s
+440/800 chunks, 775s
+460/800 chunks, 775s
+480/800 chunks, 781s
+500/800 chunks, 781s
+520/800 chunks, 781s
+540/800 chunks, 787s
+560/800 chunks, 793s
+580/800 chunks, 793s
+600/800 chunks, 793s
+620/800 chunks, 800s
+640/800 chunks, 807s
+660/800 chunks, 807s
+680/800 chunks, 807s
+700/800 chunks, 813s
+720/800 chunks, 820s
+740/800 chunks, 820s
+760/800 chunks, 820s
+780/800 chunks, 827s
+800/800 chunks, 833s
+wrote ../experiments/train_9x9.json (834s)
+9x9    it000  mcts128: lv2 95.0%, ab20k 36.5%
+9x9    it000   policy: lv2 82.0%, ab20k 5.5%
+9x9    it010  mcts128: lv2 99.0%, ab20k 68.0%
+9x9    it010   policy: lv2 86.0%, ab20k 18.5%
+9x9    it020  mcts128: lv2 96.0%, ab20k 59.0%
+9x9    it020   policy: lv2 86.0%, ab20k 27.0%
+9x9    it040  mcts128: lv2 100.0%, ab20k 80.5%
+9x9    it040   policy: lv2 91.5%, ab20k 33.5%
+9x9    it060  mcts128: lv2 100.0%, ab20k 86.5%
+9x9    it060   policy: lv2 92.5%, ab20k 40.0%

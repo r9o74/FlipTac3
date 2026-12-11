@@ -1,0 +1,30 @@
+{"size": 5, "players": 3, "test": "mcts:runs/mp5_b/model_0140.pt", "opp": "greedy", "games": 600, "wins": 427, "wins_by_seat": [148, 149, 130], "mean_plies": 21.783333333333335}
+{"size": 5, "players": 4, "test": "mcts:runs/mp5_b/model_0140.pt", "opp": "greedy", "games": 600, "wins": 319, "wins_by_seat": [92, 85, 79, 63], "mean_plies": 23.008333333333333}
+{"size": 5, "players": 5, "test": "mcts:runs/mp5_b/model_0140.pt", "opp": "greedy", "games": 600, "wins": 251, "wins_by_seat": [67, 57, 36, 50, 41], "mean_plies": 23.776666666666667}
+{"size": 5, "players": 3, "test": "mcts:runs/mp5_b/model_0140.pt", "opp": "mcts:zs", "games": 600, "wins": 312, "wins_by_seat": [115, 93, 104], "mean_plies": 23.471666666666668}
+{"size": 5, "players": 4, "test": "mcts:runs/mp5_b/model_0140.pt", "opp": "mcts:zs", "games": 600, "wins": 284, "wins_by_seat": [76, 82, 59, 67], "mean_plies": 24.045}
+{"size": 5, "players": 5, "test": "mcts:runs/mp5_b/model_0140.pt", "opp": "mcts:zs", "games": 600, "wins": 196, "wins_by_seat": [50, 35, 37, 40, 34], "mean_plies": 24.416666666666668}
+{"size": 5, "players": 3, "test": "mcts:runs/mp5_b/model_0140.pt", "opp": "random", "games": 600, "wins": 484, "wins_by_seat": [166, 159, 159], "mean_plies": 21.735}
+{"size": 5, "players": 4, "test": "mcts:runs/mp5_b/model_0140.pt", "opp": "random", "games": 600, "wins": 400, "wins_by_seat": [95, 100, 99, 106], "mean_plies": 23.518333333333334}
+{"size": 5, "players": 5, "test": "mcts:runs/mp5_b/model_0140.pt", "opp": "random", "games": 600, "wins": 307, "wins_by_seat": [63, 59, 62, 63, 60], "mean_plies": 24.216666666666665}
+{"size": 5, "players": 3, "test": "mcts:runs/mp5_b/model_0140.pt:c=0.375", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 200, "wins_by_seat": [85, 57, 58], "mean_plies": 22.991666666666667}
+{"size": 5, "players": 4, "test": "mcts:runs/mp5_b/model_0140.pt:c=0.375", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 167, "wins_by_seat": [58, 48, 35, 26], "mean_plies": 24.118333333333332}
+{"size": 5, "players": 5, "test": "mcts:runs/mp5_b/model_0140.pt:c=0.375", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 121, "wins_by_seat": [35, 24, 19, 14, 29], "mean_plies": 24.425}
+{"size": 5, "players": 3, "test": "mcts:runs/mp5_b/model_0140.pt:c=1.5", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 160, "wins_by_seat": [62, 48, 50], "mean_plies": 23.185}
+{"size": 5, "players": 4, "test": "mcts:runs/mp5_b/model_0140.pt:c=1.5", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 134, "wins_by_seat": [51, 35, 31, 17], "mean_plies": 24.10333333333333}
+{"size": 5, "players": 5, "test": "mcts:runs/mp5_b/model_0140.pt:c=1.5", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 108, "wins_by_seat": [34, 20, 16, 11, 27], "mean_plies": 24.425}
+{"size": 5, "players": 3, "test": "mcts:runs/mp5_b/model_0140.pt:lam=0", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 199, "wins_by_seat": [82, 60, 57], "mean_plies": 23.038333333333334}
+{"size": 5, "players": 4, "test": "mcts:runs/mp5_b/model_0140.pt:lam=0", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 155, "wins_by_seat": [58, 41, 33, 23], "mean_plies": 24.09}
+{"size": 5, "players": 5, "test": "mcts:runs/mp5_b/model_0140.pt:lam=0", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 122, "wins_by_seat": [36, 25, 19, 12, 30], "mean_plies": 24.426666666666666}
+{"size": 5, "players": 3, "test": "mcts:runs/mp5_b/model_0140.pt:lam=0.3", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 187, "wins_by_seat": [71, 55, 61], "mean_plies": 23.061666666666667}
+{"size": 5, "players": 4, "test": "mcts:runs/mp5_b/model_0140.pt:lam=0.3", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 152, "wins_by_seat": [52, 39, 36, 25], "mean_plies": 24.06}
+{"size": 5, "players": 5, "test": "mcts:runs/mp5_b/model_0140.pt:lam=0.3", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 124, "wins_by_seat": [37, 24, 21, 14, 28], "mean_plies": 24.39666666666667}
+{"size": 5, "players": 3, "test": "mcts:runs/mp5_b/model_0140.pt:sims=32", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 132, "wins_by_seat": [55, 40, 37], "mean_plies": 23.38}
+{"size": 5, "players": 4, "test": "mcts:runs/mp5_b/model_0140.pt:sims=32", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 117, "wins_by_seat": [48, 31, 21, 17], "mean_plies": 24.111666666666668}
+{"size": 5, "players": 5, "test": "mcts:runs/mp5_b/model_0140.pt:sims=32", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 104, "wins_by_seat": [29, 21, 17, 12, 25], "mean_plies": 24.411666666666665}
+{"size": 5, "players": 3, "test": "mcts:runs/mp5_b/model_0140.pt:sims=512", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 283, "wins_by_seat": [111, 86, 86], "mean_plies": 22.976666666666667}
+{"size": 5, "players": 4, "test": "mcts:runs/mp5_b/model_0140.pt:sims=512", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 201, "wins_by_seat": [70, 52, 45, 34], "mean_plies": 24.08}
+{"size": 5, "players": 5, "test": "mcts:runs/mp5_b/model_0140.pt:sims=512", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 147, "wins_by_seat": [43, 29, 21, 17, 37], "mean_plies": 24.423333333333332}
+{"size": 5, "players": 3, "test": "policy:runs/mp5_b/model_0140.pt", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 60, "wins_by_seat": [21, 22, 17], "mean_plies": 23.358333333333334}
+{"size": 5, "players": 4, "test": "policy:runs/mp5_b/model_0140.pt", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 69, "wins_by_seat": [23, 20, 13, 13], "mean_plies": 24.098333333333333}
+{"size": 5, "players": 5, "test": "policy:runs/mp5_b/model_0140.pt", "opp": "mcts:runs/mp5_b/model_0140.pt", "games": 600, "wins": 69, "wins_by_seat": [18, 15, 10, 7, 19], "mean_plies": 24.436666666666667}
