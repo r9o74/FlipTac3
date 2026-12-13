@@ -1,2 +1,8 @@
 experiments/.DS_Store
 node_modules/
+**/FlipTac UIコンセプト (レトロドット×Y2K).html
+*.md
+!**/README.md
+training/results/
+experiments/*
+!experiments/README.md

@@ -1,6 +1,0 @@
-size 5: 17996 positions from 3000 games, 142s -> /Users/ryota/programs/fliptac3/training/results/winrate_5.npz
-size 7: 11999 positions from 2000 games, 359s -> /Users/ryota/programs/fliptac3/training/results/winrate_7.npz
-size 9: 9000 positions from 1500 games, 396s -> /Users/ryota/programs/fliptac3/training/results/winrate_9.npz
-size 11: 7200 positions from 1200 games, 472s -> /Users/ryota/programs/fliptac3/training/results/winrate_11.npz
-size 13: 6000 positions from 1000 games, 526s -> /Users/ryota/programs/fliptac3/training/results/winrate_13.npz
-size 15: 6000 positions from 1000 games, 766s -> /Users/ryota/programs/fliptac3/training/results/winrate_15.npz

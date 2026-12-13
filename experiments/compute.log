@@ -1,7 +1,0 @@
-5x5: self-play 512 games 43s (43,261 games/h, 260 pos/s, 21.6 plies, NN 98%), train 80 steps 4.6s, iteration 0.8 min
-7x7: self-play 512 games 114s (16,209 games/h, 172 pos/s, 38.2 plies, NN 98%), train 80 steps 6.9s, iteration 2.0 min
-9x9: self-play 512 games 243s (7,597 games/h, 123 pos/s, 58.1 plies, NN 99%), train 80 steps 10.2s, iteration 4.2 min
-11x11: self-play 512 games 453s (4,069 games/h, 93 pos/s, 82.5 plies, NN 99%), train 80 steps 14.3s, iteration 7.8 min
-13x13: self-play 512 games 840s (2,193 games/h, 67 pos/s, 109.3 plies, NN 99%), train 80 steps 20.5s, iteration 14.3 min
-15x15: self-play 512 games 1368s (1,348 games/h, 51 pos/s, 135.4 plies, NN 99%), train 80 steps 27.4s, iteration 23.3 min
-wrote /Users/ryota/programs/fliptac3/experiments/compute.json

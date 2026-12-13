@@ -101,8 +101,10 @@ test('サイズの制限: 3 人以上で CPU の席があれば多人数のモ�
     assert.ok(MP_SIZES.includes(s.size));
     assert.equal(sizeRange(s).note, 'model');
     assert.deepEqual(allowedSizes(s), [5, 6, 7, 8, 9].filter(n => MP_SIZES.includes(n)));
-    // 5×5 以外は選べない (今のモデルは 5×5 のみ)
-    if (MP_SIZES.length === 1) assert.equal(setSize(s, 9).size, MP_SIZES[0]);
+    // 5〜9 の全サイズにモデルがあり、偶数サイズも選べる (2 人戦の CPU は奇数のみ)
+    assert.deepEqual(MP_SIZES, [5, 6, 7, 8, 9]);
+    assert.equal(setSize(s, 6).size, 6);
+    assert.equal(setSize(s, 9).size, 9);
 });
 
 test('レベル: 席ごとに 1 段階ずつ動かし、端で止まる', () => {

@@ -79,9 +79,15 @@ export function policyLv4Options(size) {
 
 // 多人数 (3〜5 人) の NEW AI (レベル 21〜25 = MP_LEVEL_BASE + メニューの Lv.1〜5): 盤面サイズごとに 1 モデル (人数は混ぜて学習)。
 // 強さは gameConfig.js の CPU.mp。設計は training/MULTIPLAYER.md。モデルが完成したサイズからここに足す。
-//   5×5: training/runs/mp5_b/model_0140.pt
+//   (学習済みのチェックポイントは training/runs/ の mp5_b・mp6_a・mp7_a・mp8_a・mp9_a。書き出しは tools/export_onnx_mp.py)
+//   5×5: mp5_b/model_0140.pt  6×6: mp6_a/model_0030.pt  7×7: mp7_a/model_0070.pt
+//   8×8: mp8_a/model_0010.pt  9×9: mp9_a/model_0020.pt
 const MP_MODEL_PATHS = {
     5: 'models/mp_5x5.onnx',
+    6: 'models/mp_6x6.onnx',
+    7: 'models/mp_7x7.onnx',
+    8: 'models/mp_8x8.onnx',
+    9: 'models/mp_9x9.onnx',
 };
 export const MP_SIZES = Object.keys(MP_MODEL_PATHS).map(Number).sort((a, b) => a - b);
 export const MP_LEVEL_BASE = 20;

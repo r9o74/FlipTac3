@@ -16,11 +16,20 @@ while true; do
     "$@" >> "$run/train.log" 2>&1 &
     pid=$!
     started=$(date +%s)
+    prev=$started
+    awake_since=$started
     stalled=0
     while kill -0 $pid 2>/dev/null; do
         sleep 60
         now=$(date +%s)
-        last=$started
+        # Mac がスリープしていた (蓋を閉じた等) と、時計だけが進んで学習は止まっていたことになる。
+        # 停止とは見なさず、起きた時点から数え直す (スリープ中の学習は起きれば続きから動く)。
+        if (( now - prev > 180 )); then
+            note "system sleep detected ($(( now - prev )) s gap), stall timer reset"
+            awake_since=$now
+        fi
+        prev=$now
+        last=$awake_since
         if [[ -f "$run/log.jsonl" ]]; then
             m=$(stat -f %m "$run/log.jsonl")
             (( m > last )) && last=$m
