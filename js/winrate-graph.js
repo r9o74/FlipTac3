@@ -176,7 +176,7 @@ export function createWinrateGraph(container) {
         const maxPly = pts.length ? pts[pts.length - 1].ply : 0;
         const other = Object.keys(g.names).find(m => m !== g.view);
         const legend = m => `<span style="color:${markColor(m)}">● ${esc(g.names[m])}${g.names[m] === m ? '' : ` (${esc(m)})`}が打った後</span> `;
-        return chartSvg({ points, maxPly, idPrefix: 'wr' })
+        return chartSvg({ points, maxPly, topMark: g.view, bottomMark: other, idPrefix: 'wr' })
             + '<div class="wr__sub">' + legend(g.view) + legend(other)
             + '□ 読み切り ◯ 勝率が大きく下がった手</div>';
     }

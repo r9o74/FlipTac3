@@ -26,6 +26,7 @@ function position(moves) {
 
 // ---------- ページ定義 ----------
 // frame: { ms, state, turn, hint, ring, faint, fx, arrow: [[r,c],[r,c]], out, win, banner, still }
+//   out:   OUT にするマーク (盤面のマークも脱落の見た目 .cell--dead にする)
 //   banner: 盤面の上に出す結果ダイアログ (対局終了時と同じ見た目。ボタンは無し)
 //   fx:    { 'r,c': class } または { 'r,c': [class, 開始を遅らせる ms] }
 //   hint:  光らせる (置けるマスを出す) マーク
@@ -72,12 +73,13 @@ const PAGES = [
     {
         head: '置けなくなったらアウト',
         text: '最後に残った人の勝ちです',
+        // O が置いた瞬間に X は置けなくなり、手番を待たずにその場で脱落する (対局画面と同じ)
         frames: [
             { ms: 700, state: P3_BEFORE, turn: 'O' },
-            { ms: PLACE_MS + GAP_MS, state: P3_AFTER, turn: 'X', hint: 'X' },
+            { ms: PLACE_MS + GAP_MS / 2, state: P3_AFTER },
             // ● の周りの 3 マスを時計回りに 1 つずつ振動させる (置けない)
             {
-                ms: SHAKE_STEP_MS * 2 + SHAKE_MS + GAP_MS, state: P3_AFTER, turn: 'X',
+                ms: SHAKE_STEP_MS * 2 + SHAKE_MS + GAP_MS, state: P3_AFTER,
                 fx: { '0,1': ['demo-shake', 0], '1,1': ['demo-shake', SHAKE_STEP_MS], '1,0': ['demo-shake', SHAKE_STEP_MS * 2] },
             },
             { ms: 900, state: P3_AFTER, out: ['X'] },
@@ -197,7 +199,7 @@ export function setupRulesHelp(root, onTurn) {
                 cell.style.removeProperty('--d');
 
                 if (piece) {
-                    k += ` ${MARK_CLASS[piece]} ${lastCells.has(i) ? 'cell--last' : 'cell--old'}`;
+                    k += ` ${MARK_CLASS[piece]} ${f.out?.includes(piece) ? 'cell--dead' : lastCells.has(i) ? 'cell--last' : 'cell--old'}`;
                     if (prevBoard && !prevBoard[r][c]) k += ' demo-place';
                     if (p.dim === piece) k += ' demo-dim';
                 } else if (f.hint && isValidMove(s, f.hint, r, c)) {

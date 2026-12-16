@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    gradeByLoss, summarizeChoice, turningPoints, GRADES, replay, positionKey, requestAnalysis, createReview, toEval,
+    gradeByLoss, summarizeChoice, turningPoints, turningPointIndex, GRADES, replay, positionKey, requestAnalysis, createReview, toEval,
+    isReversal, criticalChoice, judgeCritical, chanceVerdict, judgeChance,
 } from '../js/analysis.js';
+import { FX } from '../js/gameConfig.js';
 import { createState, currentMark, getValidMoves, applyMove } from '../js/rules.js';
 
 const pt = x => x / 100; // 勝率のポイント → 0〜1
@@ -65,20 +67,30 @@ test('summarizeChoice: 例外 (一択・どれも負け・勝ちを逃した・C
     assert.equal(summarizeChoice([cand(0.9), cand(0.1)], 1, { randomFirst: true }).grade, 'random');
 });
 
-test('turningPoints: 幅の大きい順に最大 5 つを選び、手数の順に並べる', () => {
+test('turningPointIndex: S と勝率の変動の幾何平均 (ポイント)', () => {
+    assert.equal(turningPointIndex(0.4, 0.4), 40);
+    assert.equal(turningPointIndex(0.64, 0.01), 8);
+    assert.equal(turningPointIndex(0.9, 0), 0);
+    assert.equal(turningPointIndex(0, 0.9), 0);
+});
+
+test('turningPoints: 転機指数の大きい順に最大 5 つを選び、手数の順に並べる', () => {
     const choices = [
-        { ply: 0, count: 16, spread: 0.9, decided: false, randomFirst: true },
-        { ply: 3, count: 1, spread: 0.9, decided: false },
-        { ply: 4, count: 5, spread: 0.35 },
-        { ply: 5, count: 5, spread: 0.29 },
-        { ply: 6, count: 5, spread: 0.8, decided: true },
-        { ply: 7, count: 5, spread: 0.5 },
-        { ply: 8, count: 5, spread: 0.6 },
-        { ply: 9, count: 5, spread: 0.4 },
-        { ply: 10, count: 5, spread: 0.45 },
-        { ply: 11, count: 5, spread: 0.7 },
+        { ply: 0, count: 16, spread: 0.9, swing: 0.9, decided: false, randomFirst: true },
+        { ply: 3, count: 1, spread: 0.9, swing: 0.9, decided: false },
+        { ply: 4, count: 5, spread: 0.35, swing: 0.35 },
+        { ply: 5, count: 5, spread: 0.9, swing: 0.01 },   // 幅が大きいだけ (指数 9)
+        { ply: 6, count: 5, spread: 0.8, swing: 0.8, decided: true },
+        { ply: 7, count: 5, spread: 0.5, swing: 0.5 },
+        { ply: 8, count: 5, spread: 0.6, swing: 0.6 },
+        { ply: 9, count: 5, spread: 0.4, swing: 0.4 },
+        { ply: 10, count: 5, spread: 0.45, swing: 0.45 },
+        { ply: 11, count: 5, spread: 0.7, swing: 0.7 },
+        { ply: 12, count: 5, spread: 0.2, swing: 0.9 },   // 指数 42: 幅は小さいが勝率が大きく動いた
     ];
-    assert.deepEqual(turningPoints(choices).map(c => c.ply), [7, 8, 9, 10, 11]);
+    assert.deepEqual(turningPoints(choices).map(c => c.ply), [7, 8, 10, 11, 12]);
+    assert.equal(turningPoints(choices).find(c => c.ply === 7).index, 50);
+    assert.deepEqual(turningPoints([{ ply: 1, count: 5, spread: 0.3, swing: 0.01 }]), []);
 });
 
 // ランダムな 2 人対局の手順
@@ -180,4 +192,81 @@ test('toEval: 終局の局面は勝者 100%', () => {
     const ev = toEval(final, null);
     assert.equal(ev.prob[final.winner], 1);
     assert.ok(ev.final && ev.solved);
+});
+
+test('isReversal: 不利から有利へ大きく上がった手だけ (gameConfig.js の FX.swing の既定値)', () => {
+    const opts = FX.swing;
+    assert.equal(isReversal(0.3, 0.7, opts), true);
+    assert.equal(isReversal(0.45, 1, opts), true, '読み切りで勝ちになった');
+    assert.equal(isReversal(0.45, 0.62, opts), false, '上がり幅が足りない');
+    assert.equal(isReversal(0.55, 0.95, opts), false, 'もともと有利');
+    assert.equal(isReversal(0.2, 0.55, opts), false, '打った後も有利と言えない');
+    assert.equal(isReversal(0.7, 0.3, opts), false, '下がった');
+    assert.equal(isReversal(undefined, 0.9, opts), false, '打つ前の勝率が分からない');
+});
+
+const plain = prob => ({ prob, solvedWin: false, solvedLoss: false });
+
+test('criticalChoice: 好手と悪手に分かれる局面で好手を選んだときだけ (gameConfig.js の FX.critical の既定値)', () => {
+    const opts = FX.critical;
+    const cands = [0.9, 0.2, 0.1, 0.15, 0.3].map(plain);
+    const hit = criticalChoice(cands, 0, opts);
+    assert.ok(hit);
+    assert.deepEqual(hit.bad, [1, 2, 3, 4]);
+    assert.equal(criticalChoice(cands, 4, opts), null, '悪手を選んだ');
+    assert.equal(criticalChoice([0.9, 0.9, 0.89, 0.2].map(plain), 0, opts), null, '好手がありふれている');
+    assert.equal(criticalChoice([0.6, 0.55, 0.5, 0.45].map(plain), 0, opts), null, '幅が小さい');
+    assert.equal(criticalChoice([0.9, 0.5, 0.88, 0.85].map(plain), 0, opts), null, '悪手が少ない');
+    assert.equal(criticalChoice([plain(0.5)], 0, opts), null, '一択');
+    const allWin = [0.99, 0.98, 0.97].map(p => ({ prob: p, solvedWin: true, solvedLoss: false }));
+    assert.equal(criticalChoice(allWin, 0, opts), null, 'どれを選んでも勝ち');
+});
+
+test('judgeCritical: 打つ前の局面の候補手をすべて解析して判定する。悪手のマスを返す', async () => {
+    // 左上 (0,0) に置くと勝てて、ほかのマスに置くと負ける偽の解析
+    const analyze = async s => ({ moverWinProb: s.board[0][0] ? 0.05 : 0.8, solved: false, value: 0, depth: 3 });
+    const before = createState(5, 2);
+    const opts = FX.critical;
+    const cache = new Map();
+    const hit = await judgeCritical({ cache, before, move: [0, 0], analyze, opts });
+    assert.ok(hit);
+    assert.equal(hit.cells.length, getValidMoves(before, currentMark(before)).length - 1);
+    assert.ok(hit.cells.every(([r, c]) => r !== 0 || c !== 0));
+    assert.equal(await judgeCritical({ cache, before, move: [0, 1], analyze, opts }), null, '悪手を打った');
+    assert.equal(await judgeCritical({ cache, before, move: [2, 2], analyze, opts }), null, '打てない手');
+    const failing = async () => { throw new Error('解析できない'); };
+    assert.equal(await judgeCritical({ cache: new Map(), before, move: [0, 0], analyze: failing, opts }), null, '解析に失敗したら流さない');
+});
+
+test('chanceVerdict: ① 相手の悪手で逆転の条件を満たした / ② 逆転の条件を満たす手がある (どちらかで発生)', () => {
+    const opts = FX.swing;
+    const one = chanceVerdict({ oppGrade: 'bad', before: 0.3, after: 0.7, options: [0.6, 0.7] }, opts);
+    assert.equal(one.blunder, true);
+    assert.ok(Math.abs(one.gain - 0.4) < 1e-9);
+    assert.deepEqual(one.reversals, []);
+    assert.equal(chanceVerdict({ oppGrade: 'missed', before: 0.3, after: 0.7, options: [] }, opts).blunder, true, '勝ち逃しも悪手');
+    assert.equal(chanceVerdict({ oppGrade: 'dubious', before: 0.3, after: 0.7, options: [0.7] }, opts), null, '悪手でなければ ① にならない');
+    assert.equal(chanceVerdict({ oppGrade: 'bad', before: 0.3, after: 0.45, options: [0.4] }, opts), null, '勝率が逆転の条件を満たさない');
+    const two = chanceVerdict({ oppGrade: 'good', before: 0.5, after: 0.4, options: [0.3, 0.65, null, 1] }, opts);
+    assert.equal(two.blunder, false);
+    assert.deepEqual(two.reversals, [1, 3]);
+    assert.equal(chanceVerdict({ oppGrade: null, before: 0.5, after: 0.55, options: [0.9] }, opts), null, '今の勝率が 50% 以上なら ② にならない');
+});
+
+test('judgeChance: 相手の候補手とプレイヤーの候補手を解析して判定し、② の手のマスを返す', async () => {
+    const opts = FX.swing;
+    let before = createState(5, 2);
+    before = applyMove(before, 0, 0); // X
+    const move = getValidMoves(before, currentMark(before))[0]; // O の手
+    const state = applyMove(before, move[0], move[1]);
+    const player = currentMark(state); // X
+    const target = getValidMoves(state, player)[0];
+    // X が target に置いた局面だけ X の勝ち (手番の O から見て 0.1)、ほかは 0.6 (X から見て 0.4)
+    const analyze = async s => ({ moverWinProb: s.board[target[0]][target[1]] === player ? 0.1 : 0.6, solved: false, value: 0, depth: 3 });
+    const hit = await judgeChance({ cache: new Map(), before, move, state, probBefore: 0.5, probAfter: 0.4, analyze, opts });
+    assert.ok(hit);
+    assert.equal(hit.blunder, false);
+    assert.deepEqual(hit.cells, [target]);
+    const none = async () => ({ moverWinProb: 0.6, solved: false, value: 0, depth: 3 });
+    assert.equal(await judgeChance({ cache: new Map(), before, move, state, probBefore: 0.5, probAfter: 0.4, analyze: none, opts }), null);
 });

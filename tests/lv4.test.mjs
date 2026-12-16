@@ -27,8 +27,16 @@ test('Pos: 合法手と終局判定が rules.js と一致する', () => {
                 const cell = expected[Math.floor(rand() * expected.length)];
                 state = applyMove(state, Math.floor(cell / size), cell % size);
                 pos = applyToPos(pos, cell);
-                assert.equal(pos.winner >= 0, state.status === 'finished');
-                if (state.status === 'finished') assert.equal(pos.winner, state.marks.indexOf(state.winner));
+                // Pos は旧ルール (手番が回ってきたら脱落)。自分で自分を詰ませた手では rules.js だけがその場で終局する。
+                // そのときも、Pos を最後まで進めれば勝者は同じ
+                if (pos.winner >= 0) assert.equal(state.status, 'finished');
+                if (state.status === 'finished') {
+                    while (pos.winner < 0) {
+                        const k = scanMoves(pos, pos.turn, buf);
+                        pos = applyToPos(pos, buf[Math.floor(rand() * k)]);
+                    }
+                    assert.equal(pos.winner, state.marks.indexOf(state.winner));
+                }
             }
         }
     }

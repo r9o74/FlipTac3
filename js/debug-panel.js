@@ -94,6 +94,13 @@ function build() {
       <div class="dbg__body">
         <h3 style="border-top:0;padding-top:0;margin-top:0">形勢</h3>
         <div class="dbg__graph"></div>
+        <h3>演出</h3>
+        <div class="dbg__row"><button type="button" class="dbg__swing">逆転の演出を試す</button></div>
+        <div class="dbg__hint">2 人戦の対局中に押す。直前の手を打った人の逆転として流す (勝率は仮の値)。</div>
+        <div class="dbg__row"><button type="button" class="dbg__critical">クリティカルの演出を試す</button></div>
+        <div class="dbg__hint">2 人戦の対局中に押す。直前の手を打った人のクリティカルとして流す (✕ は今置けるマスから最大 5 つ)。</div>
+        <div class="dbg__row"><button type="button" class="dbg__chance">チャンスの演出を試す</button></div>
+        <div class="dbg__hint">2 人戦の対局中に押す。今の手番の人のチャンスとして流す (直前の手があれば相手の悪手、+30% は仮の値)。</div>
         <h3>NEW AI の手の選び方 (Lv4 には効かない)</h3>
         <fieldset class="dbg__modes">
           ${SELECT_MODES.map(m => `<label><input type="radio" name="dbg-mode" value="${m}">${MODE_LABELS[m]}</label>`).join('')}
@@ -245,9 +252,13 @@ function renderHistory() {
 }
 
 // main.js に渡すフック: onPosition (対局の各局面)、onAnalysis (その局面の形勢の解析結果)
-export function init() {
+// api: { testSwing, testCritical, testChance } (main.js の関数。パネルのボタンから呼ぶ)
+export function init(api = {}) {
     loadSaved();
     build();
+    el.root.querySelector('.dbg__swing').addEventListener('click', () => api.testSwing?.());
+    el.root.querySelector('.dbg__critical').addEventListener('click', () => api.testCritical?.());
+    el.root.querySelector('.dbg__chance').addEventListener('click', () => api.testChance?.());
     renderControls();
     onLv4Decision(onDecision);
     const graph = createWinrateGraph(el.graph);

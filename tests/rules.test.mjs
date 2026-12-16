@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
     createState, isValidMove, getValidMoves, placeMark, applyMove,
-    currentMark, getPerimeterCells,
+    currentMark, getPerimeterCells, countValidMoves,
 } from '../js/rules.js';
 
 const set = (state, cells) => {
@@ -134,7 +134,8 @@ test('3人: 脱落者をスキップして進行、連続脱落で終局', () =>
     s.board[0][2] = null;
     s = applyMove(s, 0, 2);
     // Δ (0,0) 周囲は全て埋まり、ジャンプ先もなし → 脱落。O (2,2) も同様。
-    assert.deepEqual(s.eliminated.sort(), ['O', 'Δ'].sort());
+    // X 自身も詰んでいるが、次の手番の人から順に脱落させ、着手した X は最後なので X の勝ち
+    assert.deepEqual(s.eliminated, ['O', 'Δ']);
     assert.equal(s.status, 'finished');
     assert.equal(s.winner, 'X');
 });
@@ -143,4 +144,111 @@ test('5人: マーク5種で生成される', () => {
     const s = createState(5, 5);
     assert.deepEqual(s.marks, ['X', 'O', 'Δ', '#', '&']);
     assert.equal(Object.keys(s.lastMove).length, 5);
+});
+
+test('3人: 詰んだ人は手番を待たずにその場で脱落する', () => {
+    // Δ (0,0) の周りは (1,1) だけが空き。ジャンプ先 (0,2) (2,0) は埋まっている
+    let s = createState(5, 3);
+    s = set(s, [['Δ', 0, 0], ['O', 0, 1], ['O', 1, 0], ['X', 0, 2], ['X', 2, 0]]);
+    s = { ...s, turn: 0 };
+    s = applyMove(s, 1, 1); // X
+    assert.deepEqual(s.lastEvent.eliminated, ['Δ']);
+    assert.deepEqual(s.eliminated, ['Δ']);
+    assert.equal(s.status, 'playing');
+    assert.equal(currentMark(s), 'O');
+    // 旧ルール (手番が回ってきたら脱落) では、Δ はまだ生き残っている
+    assert.deepEqual(s.deferred, ['Δ']);
+    // O が打つと手番が Δ の席を通り過ぎるので、旧ルールでも脱落済みになる
+    s = applyMove(s, 1, 2);
+    assert.equal(currentMark(s), 'X');
+    assert.deepEqual(s.deferred, []);
+    assert.deepEqual(s.lastEvent.eliminated, []);
+});
+
+test('2人: 自分で自分を詰ませたときは、相手の次の手で脱落する (その場では脱落しない)', () => {
+    // X は (0,1) から角 (0,0) へ。周りは埋まり、(0,1) は自分のマークなので飛べず、(1,0) の先 (2,0) も埋まっている
+    let s = createState(5, 2);
+    s = set(s, [['X', 0, 1], ['O', 1, 1], ['O', 0, 2], ['O', 1, 0], ['O', 2, 0], ['O', 4, 4]]);
+    s = { ...s, turn: 0 };
+    s = applyMove(s, 0, 0);
+    assert.equal(countValidMoves(s, 'X'), 0);
+    assert.deepEqual(s.lastEvent.eliminated, []);
+    assert.equal(s.status, 'playing');
+    assert.equal(currentMark(s), 'O', '手番は相手に移る');
+    // O が何か打った時点で X が脱落して終局する (とどめの対象は O の手)
+    s = applyMove(s, 4, 3);
+    assert.equal(s.status, 'finished');
+    assert.equal(s.winner, 'O');
+    assert.deepEqual(s.lastEvent.eliminated, ['X']);
+});
+
+test('2人: 自分も相手も詰んだら、着手した人の勝ち (その場で確定)', () => {
+    let t = createState(3, 2);
+    t = set(t, [['O', 0, 2], ['O', 1, 0], ['O', 2, 0], ['X', 0, 1], ['X', 1, 2], ['X', 1, 1], ['X', 2, 2], ['X', 0, 0]]);
+    t = { ...t, turn: 0, lastMove: { ...t.lastMove, X: [1, 1] } };
+    t = applyMove(t, 2, 1);
+    assert.equal(countValidMoves(t, 'X'), 0);
+    assert.equal(t.status, 'finished');
+    assert.equal(t.winner, 'X');
+});
+
+// 旧ルール (2026-12 まで): 手番が回ってきた人に合法手が無ければ脱落させる
+function applyMoveOld(state, r, c) {
+    const mark = currentMark(state);
+    const next = placeMark(state, mark, r, c);
+    const eliminated = [...state.eliminated];
+    const active = () => next.marks.filter(m => !eliminated.includes(m));
+    let turn = state.turn;
+    while (active().length > 1) {
+        do {
+            turn = (turn + 1) % next.marks.length;
+        } while (eliminated.includes(next.marks[turn]));
+        if (countValidMoves(next, next.marks[turn]) > 0) break;
+        eliminated.push(next.marks[turn]);
+    }
+    const remaining = active();
+    const finished = remaining.length <= 1;
+    return { ...next, eliminated, turn, status: finished ? 'finished' : 'playing', winner: finished ? remaining[0] : null };
+}
+
+test('その場で脱落させても、勝者と手番の順は旧ルールと同じ (乱数対局)', () => {
+    let seed = 2026;
+    const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+    const pick = (s) => {
+        const moves = getValidMoves(s, currentMark(s));
+        return moves[Math.floor(rand() * moves.length)];
+    };
+    for (let size = 3; size <= 9; size++) {
+        for (let players = 2; players <= 5; players++) {
+            for (let game = 0; game < 60; game++) {
+                let now = createState(size, players);
+                let old = now;
+                while (now.status === 'playing') {
+                    assert.equal(old.status, 'playing');
+                    assert.equal(now.turn, old.turn);
+                    // 旧ルールでまだ生き残っている脱落者 = deferred
+                    assert.deepEqual([...now.deferred].sort(), now.eliminated.filter(m => !old.eliminated.includes(m)).sort());
+                    const [r, c] = pick(now);
+                    now = applyMove(now, r, c);
+                    old = applyMoveOld(old, r, c);
+                }
+                // 旧ルールは勝負が決まった後も続くことがある。最後まで進めても勝者は同じ
+                while (old.status === 'playing') {
+                    const [r, c] = pick(old);
+                    old = applyMoveOld(old, r, c);
+                }
+                assert.equal(now.winner, old.winner);
+            }
+        }
+    }
+});
+
+test('2人: 相手を詰ませる手は、その場で脱落させる (とどめ)', () => {
+    // O が角 (0,0) で詰む盤面。X が (2,2) から (1,1) に置くと O は動けなくなり、X にはまだ置ける手がある
+    let s = createState(5, 2);
+    s = set(s, [['O', 0, 0], ['X', 0, 1], ['X', 1, 0], ['X', 0, 2], ['X', 2, 0], ['X', 2, 2]]);
+    s = applyMove({ ...s, turn: 0 }, 1, 1);
+    assert.equal(s.status, 'finished');
+    assert.equal(s.winner, 'X');
+    assert.deepEqual(s.lastEvent.eliminated, ['O']);
 });

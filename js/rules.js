@@ -15,6 +15,7 @@ export function createState(size, playerCount) {
         board: Array.from({ length: size }, () => Array(size).fill(null)),
         lastMove,
         eliminated: [],
+        deferred: [],
         turn: 0,
         status: 'playing',
         winner: null,
@@ -84,33 +85,55 @@ export function placeMark(state, mark, r, c) {
     return { ...state, board, lastMove: { ...state.lastMove, [mark]: [r, c] } };
 }
 
-// 現在の手番のマークで着手し、手番交代と脱落判定まで行う。
+// 現在の手番のマークで着手し、脱落判定と手番交代まで行う。
+// 脱落はその場で行う (仕様: 演出_仕様.md 0 章): 着手のたびに生き残っている全員を調べ、合法手が 0 の人を脱落させる。
+// 同時に詰んだ人は次の手番の人から手番順に、着手した本人は最後に脱落させ、生き残りが 1 人になったら止める
+// (着手した人が自分と相手を同時に詰ませたら、着手した人の勝ち)。一度合法手が 0 になった人は 0 のまま
+// (8 近傍は埋まったまま、ジャンプの着地先と外周は埋まる一方) なので、勝者は「手番が回ってきたら脱落」の旧ルールと同じ。
+//
+// 2 人対戦の例外 (演出_仕様.md 0 章の追記): 着手した人が自分自身を詰ませた (相手にはまだ置ける手がある) ときは、その場で脱落させない。
+// 手番は相手に移り、相手が次に何かの手を打った時点で (その手の脱落判定で) 脱落させて、勝敗を確定する (とどめの演出はそのときに出る)。
+// 相手を詰ませたときは、これまでどおりその場で脱落させる。
+//
+// deferred: 旧ルールではまだ生き残っている脱落者 (詰んだ後、手番がまだその席を通っていない人)。
+// 学習時 (旧ルール) と同じ局面を多人数 CPU に渡すために持つ (lv4-mp.js の mpPosFromState)。対局の進行には使わない。
 export function applyMove(state, r, c) {
     if (state.status === 'finished') return state;
     const mark = currentMark(state);
     if (!isValidMove(state, mark, r, c)) return state;
 
-    let next = placeMark(state, mark, r, c);
+    const next = placeMark(state, mark, r, c);
+    const { marks } = state;
+    const n = marks.length;
     const eliminated = [...state.eliminated];
     const justEliminated = [];
-    const active = () => next.marks.filter(m => !eliminated.includes(m));
+    const alive = () => marks.filter(m => !eliminated.includes(m));
 
-    let turn = state.turn;
-    while (active().length > 1) {
-        do {
-            turn = (turn + 1) % next.marks.length;
-        } while (eliminated.includes(next.marks[turn]));
-
-        if (countValidMoves(next, next.marks[turn]) > 0) break;
-        eliminated.push(next.marks[turn]);
-        justEliminated.push(next.marks[turn]);
+    for (let k = 1; k <= n && alive().length > 1; k++) {
+        const m = marks[(state.turn + k) % n];
+        if (n === 2 && m === mark) continue; // 2 人戦: 自分を詰ませただけなら、相手の次の手まで脱落させない
+        if (eliminated.includes(m) || countValidMoves(next, m) > 0) continue;
+        eliminated.push(m);
+        justEliminated.push(m);
     }
 
-    const remaining = active();
+    const remaining = alive();
     const finished = remaining.length <= 1;
+    let turn = state.turn;
+    let deferred = [];
+    if (!finished) {
+        // 手番が通り過ぎた席 (着手した席の次から、次の手番の席の手前まで) の脱落者は、旧ルールでも脱落する
+        const passed = new Set();
+        do {
+            turn = (turn + 1) % n;
+            if (eliminated.includes(marks[turn])) passed.add(marks[turn]);
+        } while (eliminated.includes(marks[turn]));
+        deferred = [...(state.deferred ?? []), ...justEliminated].filter(m => !passed.has(m));
+    }
     return {
         ...next,
         eliminated,
+        deferred,
         turn,
         status: finished ? 'finished' : 'playing',
         winner: finished ? (remaining[0] ?? null) : null,

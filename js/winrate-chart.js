@@ -1,11 +1,12 @@
 // 形勢グラフの SVG (調整パネルの形勢グラフ js/winrate-graph.js と分析画面 js/analysis-view.js で共用)。
-// 横軸は手数 (盤上のマークの数)、縦軸は 1 人のプレイヤーから見た勝率。50% との間を、上は緑、下は赤で塗る。
+// 横軸は手数 (盤上のマークの数)、縦軸は 1 人のプレイヤーから見た勝率。50% との間を、上はそのプレイヤーのマークの色、下は相手のマークの色で塗る。
 
 // マークの色 (css/style.css の --mc-*)。SVG の属性には var() が使えないので style で指定する
 const MARK_VAR = { 'X': '--mc-X', 'O': '--mc-O', 'Δ': '--mc-delta', '#': '--mc-hash', '&': '--mc-amp' };
 export const markColor = mark => (MARK_VAR[mark] ? `rgb(var(${MARK_VAR[mark]}))` : '#aab');
 
 export const CHART_W = 380;
+const FILL_OPACITY = 0.22; // 50% との間の塗りの濃さ
 const M = { r: 8, t: 8, b: 16 }; // 左の余白は目盛りの文字の幅に合わせて指定する (left)
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -24,9 +25,10 @@ function geometry(height, maxPly, left) {
 
 // points: [{ ply, prob, color, solved, title, ring (輪の色。null なら無し) }] (prob が分かっている点のみ)
 // maxPly: 横軸の右端の手数 (10 未満なら 10)。cursor: 縦線を引く手数 (null なら無し)
+// topMark, bottomMark: 50% より上 / 下を塗る色のマーク (上は勝率を表すプレイヤー、下は相手)
 // idPrefix: clipPath の id の接頭辞 (同じページに複数のグラフがあっても重ならないように)
 // height, left: グラフの高さと左の余白 (viewBox の単位。幅は CHART_W)
-export function chartSvg({ points, maxPly, height = 140, left = 28, cursor = null, idPrefix = 'wrc', ariaLabel = '形勢グラフ' }) {
+export function chartSvg({ points, maxPly, height = 140, left = 28, cursor = null, topMark = null, bottomMark = null, idPrefix = 'wrc', ariaLabel = '形勢グラフ' }) {
     const { maxX, x, y } = geometry(height, maxPly, left);
     const parts = [];
     for (const v of [0, 0.25, 0.5, 0.75, 1]) {
@@ -46,8 +48,8 @@ export function chartSvg({ points, maxPly, height = 140, left = 28, cursor = nul
         const area = `${line}L${x(points[points.length - 1].ply).toFixed(1)},${y(0.5)}L${x(points[0].ply).toFixed(1)},${y(0.5)}Z`;
         parts.push(`<clipPath id="${idPrefix}-top"><rect x="0" y="0" width="${CHART_W}" height="${y(0.5)}"/></clipPath>`
             + `<clipPath id="${idPrefix}-bot"><rect x="0" y="${y(0.5)}" width="${CHART_W}" height="${height}"/></clipPath>`);
-        parts.push(`<path d="${area}" fill="rgba(125,255,154,0.18)" clip-path="url(#${idPrefix}-top)"/>`);
-        parts.push(`<path d="${area}" fill="rgba(255,125,138,0.18)" clip-path="url(#${idPrefix}-bot)"/>`);
+        parts.push(`<path d="${area}" style="fill:${markColor(topMark)};fill-opacity:${FILL_OPACITY}" clip-path="url(#${idPrefix}-top)"/>`);
+        parts.push(`<path d="${area}" style="fill:${markColor(bottomMark)};fill-opacity:${FILL_OPACITY}" clip-path="url(#${idPrefix}-bot)"/>`);
         parts.push(`<path d="${line}" fill="none" stroke="#8fd3ff" stroke-width="1.6"/>`);
         for (const p of points) {
             const cx = x(p.ply);

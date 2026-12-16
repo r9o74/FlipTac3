@@ -1,8 +1,9 @@
 // DOM 操作・描画。ゲーム状態は持たず、渡された値を描画するだけ。
 
-import { currentMark, isValidMove, MARKS } from './rules.js';
+import { currentMark, isValidMove, isPerimeter, MARKS } from './rules.js';
 import { setupRulesHelp } from './rules-help.js';
-import { ADVANTAGE_BAR } from './gameConfig.js';
+import { shatterPieces, area, centroid } from './shatter.js';
+import { ADVANTAGE_BAR, FX } from './gameConfig.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,14 +23,12 @@ const el = {
     sizeNote: $('size-note'),
     startButton: $('start-button'),
     soundButtons: [$('sound-toggle-menu'), $('sound-toggle-game'), $('sound-toggle-analysis')],
+    vibrateButtons: [$('vibrate-toggle-menu'), $('vibrate-toggle-game')],
     hud: $('hud'),
     advantageBar: $('advantage-bar'),
+    advantageFx: $('adv-fx'),
     board: $('board'),
     toast: $('toast'),
-    resultOverlay: $('result-overlay'),
-    resultTitle: $('result-title'),
-    resultSub: $('result-sub'),
-    analyzeButton: $('analyze-button'),
     rulesOverlay: $('rules-overlay'),
     rulesClose: $('rules-close'),
     rulesBody: $('rules-body'),
@@ -41,15 +40,19 @@ const el = {
 
 let cells = [];
 let boardSize = 0;
+let fxLayer = null;
 let toastTimer = null;
 let rulesOpener = null;
 let rulesHelp = null;
 
 // ---------- 初期化 ----------
 
-// handlers: onPlayers(人数), onSeatToggle(席), onSeatLevel(席, +1 | -1), onSize, onStart, onCell, onHome, onSound,
+// handlers: onPlayers(人数), onSeatToggle(席), onSeatLevel(席, +1 | -1), onSize, onStart, onCell, onHome, onSound, onVibrate,
 //           onRulesOpen, onReplay, onResultMenu, onAnalyze, onPress
+const RESULT_ACTIONS = { replay: 'onReplay', menu: 'onResultMenu', analyze: 'onAnalyze' };
+
 export function bindEvents(h) {
+    applyFxTiming();
     el.playersGroup.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
         if (btn && !btn.disabled) h.onPlayers(Number(btn.dataset.value));
@@ -68,12 +71,25 @@ export function bindEvents(h) {
     el.startButton.addEventListener('click', h.onStart);
 
     el.board.addEventListener('click', (e) => {
+        // 盤面中央の文字の下のボタン (結果)
+        const btn = e.target.closest('.fx-btn');
+        if (btn) {
+            if (!btn.disabled) h[RESULT_ACTIONS[btn.dataset.act]]();
+            return;
+        }
+        // 勝敗の文字を押すと、出たときのノイズ (色ずれ・スキャンライン) がもう一度流れる
+        const bannerText = e.target.closest('.fx-banner__text');
+        if (bannerText) {
+            fxBannerNoise(bannerText);
+            return;
+        }
         const cell = e.target.closest('.cell');
         if (cell) h.onCell(Number(cell.dataset.r), Number(cell.dataset.c));
     });
 
     $('return-to-menu').addEventListener('click', h.onHome);
     el.soundButtons.forEach(b => b.addEventListener('click', h.onSound));
+    el.vibrateButtons.forEach(b => b.addEventListener('click', h.onVibrate));
     rulesHelp = setupRulesHelp(el.rulesBody, h.onPress);
     $('rules-open-menu').addEventListener('click', (e) => openRules(e.currentTarget, h));
     $('rules-open-game').addEventListener('click', (e) => openRules(e.currentTarget, h));
@@ -81,9 +97,6 @@ export function bindEvents(h) {
     el.rulesOverlay.addEventListener('click', (e) => { if (e.target === el.rulesOverlay) closeRules(h); });
     el.messageOk.addEventListener('click', () => { h.onPress(); hideMessage(); });
 
-    $('replay-button').addEventListener('click', h.onReplay);
-    $('result-menu-button').addEventListener('click', h.onResultMenu);
-    el.analyzeButton.addEventListener('click', h.onAnalyze);
 
     document.addEventListener('keydown', (e) => {
         if (!el.messageOverlay.hidden) {
@@ -204,6 +217,15 @@ export function setSoundIcon(on) {
     for (const b of el.soundButtons) b.classList.toggle('is-muted', !on);
 }
 
+// available: 振動できる環境か (できなければボタンを出さない)
+export function setVibrateIcon(on, available) {
+    for (const b of el.vibrateButtons) {
+        b.hidden = !available;
+        b.classList.toggle('is-muted', !on);
+        b.setAttribute('aria-pressed', String(on));
+    }
+}
+
 export function setStartLoading(loading) {
     el.startButton.classList.toggle('is-loading', loading);
     el.startButton.disabled = loading;
@@ -227,13 +249,19 @@ export function buildBoard(size) {
             cell.innerHTML = '<span class="cell__face"><span class="cell__mark"></span>'
                 + '<span class="cell__frame"></span><span class="cell__badge"></span></span>';
             el.board.appendChild(cell);
-            cells.push({ cell, mark: cell.querySelector('.cell__mark'), text: null, klass: '' });
+            cells.push({ cell, face: cell.firstElementChild, mark: cell.querySelector('.cell__mark'), text: null, klass: '' });
         }
     }
+    // 演出 (破片・衝撃波・文字・花火) を重ねる層。盤面の上にぴったり重ね、押す操作は下のマスに通す
+    fxLayer = document.createElement('div');
+    fxLayer.className = 'board-fx';
+    fxLayer.setAttribute('aria-hidden', 'true');
+    el.board.appendChild(fxLayer);
 }
 
 // hintMark: 設置可能マスを表示するマーク (null なら表示しない)
-export function renderBoard(state, hintMark) {
+// dead: 脱落したマークとして (彩度を落として) 表示するマーク。脱落の演出が済んだものだけを渡す
+export function renderBoard(state, hintMark, dead = state.eliminated) {
     const lastCells = new Set();
     for (const m of state.marks) {
         const last = state.lastMove[m];
@@ -249,7 +277,7 @@ export function renderBoard(state, hintMark) {
             let valid = false;
 
             if (piece) {
-                klass += ` ${MARK_CLASS[piece]} ${lastCells.has(i) ? 'cell--last' : 'cell--old'}`;
+                klass += ` ${MARK_CLASS[piece]} ${dead.includes(piece) ? 'cell--dead' : lastCells.has(i) ? 'cell--last' : 'cell--old'}`;
             } else if (hintMark && isValidMove(state, hintMark, r, c)) {
                 valid = true;
                 klass += ` ${MARK_CLASS[hintMark]} cell--valid`;
@@ -273,16 +301,20 @@ export function renderBoard(state, hintMark) {
 // ---------- HUD ----------
 
 // labels: { [mark]: 'P1' | 'CPU' | 'YOU' ... }   thinking: CPU 思考中か
-export function renderHud(state, labels, thinking) {
+// outMarks: OUT と表示するマーク (脱落の演出が済んだもの)。winMark: WIN! と表示するマーク (勝利の演出で形勢バーが満タンになった後)
+export function renderHud(state, labels, thinking, outMarks = state.eliminated, winMark = null) {
     const turnMark = state.status === 'playing' ? currentMark(state) : null;
     el.hud.replaceChildren();
     for (const mark of state.marks) {
-        const out = state.eliminated.includes(mark);
+        const out = outMarks.includes(mark);
         const isTurn = mark === turnMark;
+        const win = mark === winMark;
         const chip = document.createElement('div');
+        chip.dataset.mark = mark;
         chip.className = `pix chip ${MARK_CLASS[mark]}`
-            + (isTurn ? ' is-turn' : '') + (isTurn && thinking ? ' is-thinking' : '') + (out ? ' is-out' : '');
-        const label = out ? 'OUT' : isTurn ? (thinking ? 'THINK' : 'TURN') : labels[mark];
+            + (isTurn ? ' is-turn' : '') + (isTurn && thinking ? ' is-thinking' : '') + (out ? ' is-out' : '')
+            + (win ? ' is-win' : '');
+        const label = out ? 'OUT' : win ? 'WIN!' : isTurn ? (thinking ? 'THINK' : 'TURN') : labels[mark];
         chip.innerHTML = '<span class="pix__face"><span class="chip__mark"></span><span class="chip__label"></span></span>';
         chip.querySelector('.chip__mark').textContent = mark;
         chip.querySelector('.chip__label').textContent = label;
@@ -349,24 +381,6 @@ export function showToast(text, mark) {
     toastTimer = setTimeout(() => { el.toast.hidden = true; }, 1200);
 }
 
-// canAnalyze: ANALYZE ボタンを出すか (2 人の対局のみ)。focusAnalyze: 分析画面から戻ったときは ANALYZE にフォーカス
-// subtitle: タイトルの下の小さい行 (CPU 戦で戦った CPU のレベル)。空なら行ごと隠す
-export function showResult(title, mark, { canAnalyze = false, focusAnalyze = false, subtitle = '' } = {}) {
-    el.resultTitle.classList.remove(...MARK_CLASSES);
-    if (mark) el.resultTitle.classList.add(MARK_CLASS[mark]);
-    el.resultTitle.textContent = title;
-    el.resultSub.textContent = subtitle;
-    el.resultSub.hidden = !subtitle;
-    el.analyzeButton.hidden = !canAnalyze;
-    el.resultOverlay.hidden = false;
-    (focusAnalyze && canAnalyze ? el.analyzeButton : $('replay-button')).focus();
-}
-
-export function hideResult() {
-    el.resultOverlay.hidden = true;
-    el.toast.hidden = true;
-}
-
 function openRules(opener, h) {
     rulesOpener = opener;
     h.onRulesOpen();
@@ -392,4 +406,634 @@ export function showMessage(title, body) {
 
 function hideMessage() {
     el.messageOverlay.hidden = true;
+}
+
+// ---------- 演出 (順番と時間の管理は fx.js。ここは要素とクラスの付け外しだけ) ----------
+// 演出のクラスはマス本体 (.cell__face) と演出の層 (.board-fx) に付ける。renderBoard はマスの className を
+// 書き換えるので、そこには付けない。時間は gameConfig.js の FX (CSS には CSS 変数 --fx-* で渡す)
+
+export function reducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// FX の時間を CSS 変数にする (CSS のアニメーションの長さを gameConfig.js だけで変えられるように)
+function applyFxTiming() {
+    const root = document.documentElement.style;
+    const ms = (name, v) => root.setProperty(name, `${v}ms`);
+    const { finisher: f, elimination: e, result: r, hints: h } = FX;
+    ms('--fx-hitstop', f.hitStopMs);
+    ms('--fx-slam', f.slamMs);
+    root.setProperty('--fx-slam-scale', String(f.scale));
+    ms('--fx-flash', f.flashMs);
+    ms('--fx-shockwave', f.shockwaveMs);
+    ms('--fx-stuck', e.stuckMs);
+    ms('--fx-shatter', e.shatterMs);
+    ms('--fx-wave', r.waveMs);
+    ms('--fx-banner', r.bannerMs);
+    ms('--fx-firework', r.fireworkMs);
+    ms('--fx-fade', r.fadeMs);
+    ms('--fx-gauge-fill', r.gaugeFillMs);
+    ms('--fx-gauge-burst', r.gaugeBurstMs);
+    root.setProperty('--fx-gauge-peak', `${r.gaugePeakPx}px`);
+    root.setProperty('--fx-gauge-height', `${r.gaugeHeightPx}px`);
+    ms('--fx-gauge-spark', r.gaugeSparkMs);
+    ms('--fx-gauge-pop', r.gaugePopMs);
+    ms('--fx-screen-flash', r.screenFlashMs);
+    ms('--fx-actions-fade', r.actionsFadeMs);
+    root.setProperty('--fx-result-dim', String(r.boardDim));
+    ms('--fx-swing-invert', FX.swing.invertMs);
+    root.setProperty('--fx-crit-dim', String(FX.critical.dim));
+    ms('--fx-crit-dim-ms', FX.critical.dimMs);
+    ms('--fx-chance-beat', FX.chance.beatMs);
+    ms('--fx-chance-text', FX.chance.textMs);
+    ms('--fx-swing-fill', FX.swing.fillMs);
+    ms('--fx-swing-text', FX.swing.textMs);
+    ms('--fx-origin', h.originMs);
+    ms('--fx-appear', h.appearMs);
+    ms('--fx-jump', h.jumpFlightMs);
+}
+
+const fxTimers = new WeakMap();
+
+// el に klass を付けてアニメーションを最初から再生し、ms 後に外す
+function flashClass(el_, klass, ms) {
+    const timers = fxTimers.get(el_) ?? {};
+    clearTimeout(timers[klass]);
+    el_.classList.remove(klass);
+    void el_.offsetWidth;
+    el_.classList.add(klass);
+    timers[klass] = setTimeout(() => el_.classList.remove(klass), ms);
+    fxTimers.set(el_, timers);
+}
+
+function cellAt(r, c) {
+    return cells[r * boardSize + c];
+}
+
+// マスの中心 (演出の層の座標) と大きさ
+function cellBox(r, c) {
+    const { cell } = cellAt(r, c);
+    const w = cell.offsetWidth;
+    return { x: cell.offsetLeft + w / 2, y: cell.offsetTop + cell.offsetHeight / 2, w, left: cell.offsetLeft, top: cell.offsetTop };
+}
+
+function fxElement(klass, mark) {
+    const node = document.createElement('div');
+    node.className = klass + (mark ? ` ${MARK_CLASS[mark]}` : '');
+    fxLayer.appendChild(node);
+    return node;
+}
+
+function removeLater(node, ms) {
+    setTimeout(() => node.remove(), ms);
+}
+
+// 演出をすべて消す (対局を離れる・やり直すとき)
+export function clearFx() {
+    fxLayer?.replaceChildren();
+    el.advantageFx.replaceChildren();
+    el.advantageBar.classList.remove('fx-charge', 'fx-full', 'fx-burst', 'fx-dim', ...MARK_CLASSES);
+    document.querySelectorAll('.fx-screen-flash').forEach(x => x.remove());
+    clearTimeout(toastTimer);
+    el.toast.hidden = true;
+    el.board.classList.remove('fx-quake', 'fx-lose', 'fx-result', 'fx-mono', 'fx-crit', 'fx-heartbeat');
+    el.advantageBar.classList.remove('fx-chance');
+    el.hud.classList.remove('fx-mono');
+    el.gameScreen.classList.remove('fx-quake');
+    document.querySelectorAll('.fx-invert').forEach(x => x.remove());
+    el.advantageBar.classList.remove('fx-surge', 'fx-swing-charge');
+    for (const seg of el.advantageBar.children) seg.classList.remove('is-surge');
+    for (const entry of cells) {
+        entry.face.className = 'cell__face';
+        entry.face.style.removeProperty('--d');
+        entry.cell.style.removeProperty('z-index');
+    }
+    for (const chip of el.hud.children) chip.classList.remove('fx-chip-shake');
+}
+
+// ---- とどめ ----
+
+// 置いたマスのマークが大きく現れて止まり (ヒットストップ)、叩きつけられて縮む。閃光・衝撃波・盤面の揺れ
+export function fxFinisher(r, c, mark) {
+    const { hitStopMs, slamMs, flashMs, shockwaveMs, quakeMs, quakePx } = FX.finisher;
+    const entry = cellAt(r, c);
+    entry.cell.style.zIndex = '3'; // 拡大したマークを隣のマスより前に出す
+    flashClass(entry.face, 'fx-slam', hitStopMs + slamMs);
+    setTimeout(() => entry.cell.style.removeProperty('z-index'), hitStopMs + slamMs);
+    if (reducedMotion()) return;
+
+    setTimeout(() => {
+        removeLater(fxElement('fx-flash'), flashMs);
+        // 衝撃波: 置いたマスを中心に、盤面の一番遠い角まで届く輪
+        const { x, y } = cellBox(r, c);
+        const W = el.board.clientWidth;
+        const H = el.board.clientHeight;
+        const radius = Math.hypot(Math.max(x, W - x), Math.max(y, H - y));
+        const ring = fxElement('fx-ring', mark);
+        ring.style.cssText = `left:${x - radius}px;top:${y - radius}px;width:${radius * 2}px;height:${radius * 2}px;`;
+        removeLater(ring, shockwaveMs);
+        fxQuake(quakeMs, quakePx);
+    }, hitStopMs);
+}
+
+// 盤面全体の揺れ (だんだん弱まる)。px: 最大の幅
+export function fxQuake(ms, px) {
+    if (reducedMotion()) return;
+    el.board.style.setProperty('--fx-quake', `${ms}ms`);
+    el.board.style.setProperty('--fx-quake-px', `${px}px`);
+    flashClass(el.board, 'fx-quake', ms);
+}
+
+// ---- 脱落 ----
+
+// 詰んだ人の ● の周り 8 マス (盤外は除く) が赤く光って震える。動きを減らす設定では赤の点滅 2 回
+export function fxStuck(around) {
+    const { stuckMs, reducedBlinkMs } = FX.elimination;
+    for (const [r, c] of around) {
+        const { face } = cellAt(r, c);
+        if (reducedMotion()) {
+            for (let k = 0; k < 2; k++) {
+                setTimeout(() => face.classList.add('fx-red'), k * 2 * reducedBlinkMs);
+                setTimeout(() => face.classList.remove('fx-red'), (k * 2 + 1) * reducedBlinkMs);
+            }
+        } else {
+            flashClass(face, 'fx-stuck', stuckMs);
+        }
+    }
+}
+
+// 盤面にマークの無い人 (外周が埋まって 1 手も置けなかった人) の代わりに、HUD のチップを震わせる
+export function fxChipShake(mark) {
+    const chip = [...el.hud.children].find(x => x.dataset.mark === mark);
+    if (chip && !reducedMotion()) flashClass(chip, 'fx-chip-shake', FX.elimination.stuckMs);
+}
+
+// 砕け散る破片: マスの複製を、割れ方のパターン (js/shatter.js。マスごとにランダム) の多角形で切り抜いて飛ばす。
+// 小さい破片ほど遠くへ飛んでよく回り、大きい破片は近くに重く落ちる。盤面全体も揺れる。
+// 呼ぶ前のマスの見た目を複製するので、脱落色への描き替え (renderBoard) はこの後に呼ぶ
+export function fxShatter(targets) {
+    if (reducedMotion()) return;
+    const { shatterMs, shatterPatterns, quakeMs, quakePx } = FX.elimination;
+    if (targets.length > 0) fxQuake(quakeMs, quakePx);
+    for (const [r, c] of targets) {
+        const { cell } = cellAt(r, c);
+        const box = cellBox(r, c);
+        const { pieces } = shatterPieces(shatterPatterns);
+        for (const poly of pieces) {
+            const [gx, gy] = centroid(poly);
+            // 飛ぶ向き: マスの中心から破片の中心へ (ほぼ中心の破片は上寄りのランダムな向き)
+            let dir = Math.atan2(gy - 50, gx - 50);
+            if (Math.hypot(gx - 50, gy - 50) < 6) dir = -Math.PI / 2 + (Math.random() - 0.5) * 2;
+            dir += (Math.random() - 0.5) * 0.5;
+            const size = Math.min(1.6, Math.max(0.6, 0.35 / Math.sqrt(area(poly) / 10000))); // 小さいほど大きい (0.6〜1.6)
+            const dist = box.w * size * (0.6 + Math.random() * 0.4);
+            const fall = box.w * (0.45 + Math.random() * 0.35) * (2.2 - size) * 0.7;
+            const rot = (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 160) * size;
+            const shard = fxElement('fx-shard');
+            shard.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.w}px;height:${box.w}px;`
+                + `clip-path:polygon(${poly.map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(',')});`
+                + `--cx:${(Math.cos(dir) * box.w * 0.05).toFixed(1)}px;--cy:${(Math.sin(dir) * box.w * 0.05).toFixed(1)}px;`
+                + `--dx:${(Math.cos(dir) * dist).toFixed(1)}px;--dy:${(Math.sin(dir) * dist).toFixed(1)}px;`
+                + `--fall:${fall.toFixed(1)}px;--rot:${Math.round(rot)}deg;`
+                + `transform-origin:${gx.toFixed(1)}% ${gy.toFixed(1)}%;`;
+            const copy = cell.cloneNode(true);
+            copy.firstElementChild.className = 'cell__face'; // 震えなどの演出のクラスは複製しない
+            copy.removeAttribute('aria-label');
+            copy.tabIndex = -1;
+            copy.disabled = true;
+            shard.appendChild(copy);
+            removeLater(shard, shatterMs);
+        }
+    }
+}
+
+// ---- 置けるマスの光 ----
+
+// 時計回り (左上から) の 8 近傍の順
+const CLOCKWISE = [[-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1], [0, -1]];
+
+// 外周を左上から時計回りにたどったときの順番
+function ringIndex(r, c) {
+    const n = boardSize - 1;
+    if (r === 0) return c;
+    if (c === n) return n + r;
+    if (r === n) return 2 * n + (n - c);
+    return 3 * n + (n - r);
+}
+
+// renderBoard で置けるマスを出した直後に呼ぶ。手番の人の ● が光り、そこから置けるマスへ光が広がる。
+// 最初の 1 手 (● が無い) は外周を時計回りに。光っている途中でも置ける
+export function fxHints(state, mark) {
+    if (reducedMotion()) return;
+    const { originMs, stepMs, ringSpanMs, jumpDelayMs, jumpFlightMs, appearMs } = FX.hints;
+    const last = state.lastMove[mark];
+    const appear = (r, c, delay) => {
+        const { face } = cellAt(r, c);
+        face.style.setProperty('--d', `${Math.round(delay)}ms`);
+        flashClass(face, 'fx-appear', delay + appearMs);
+    };
+
+    if (!last) {
+        const ring = [];
+        for (let r = 0; r < boardSize; r++) {
+            for (let c = 0; c < boardSize; c++) {
+                if (isPerimeter(boardSize, r, c) && isValidMove(state, mark, r, c)) ring.push([r, c]);
+            }
+        }
+        const step = ringSpanMs / Math.max(1, 4 * (boardSize - 1));
+        for (const [r, c] of ring) appear(r, c, ringIndex(r, c) * step);
+        return;
+    }
+
+    const [lr, lc] = last;
+    flashClass(cellAt(lr, lc).face, 'fx-origin', originMs);
+    let k = 0;
+    for (const [dr, dc] of CLOCKWISE) {
+        const r = lr + dr;
+        const c = lc + dc;
+        if (isValidMove(state, mark, r, c)) appear(r, c, originMs / 4 + k++ * stepMs);
+    }
+    // ジャンプ先: ● から弧を描いて光の粒が飛び、着いたら点灯
+    for (const [dr, dc] of [[-2, 0], [0, 2], [2, 0], [0, -2]]) {
+        const r = lr + dr;
+        const c = lc + dc;
+        if (!isValidMove(state, mark, r, c)) continue;
+        const from = cellBox(lr, lc);
+        const to = cellBox(r, c);
+        const lift = from.w * 0.9;
+        // 弧は進む向きの左側 (縦に跳ぶときは横、横に跳ぶときは上) にふくらませる
+        const mx = (from.x + to.x) / 2 + (dr !== 0 ? lift * Math.sign(dr) * -1 : 0);
+        const my = (from.y + to.y) / 2 - (dc !== 0 ? lift : 0);
+        const spark = fxElement('fx-spark', mark);
+        spark.style.offsetPath = `path("M ${from.x} ${from.y} Q ${mx} ${my} ${to.x} ${to.y}")`;
+        spark.style.animationDelay = `${jumpDelayMs}ms`;
+        removeLater(spark, jumpDelayMs + jumpFlightMs);
+        appear(r, c, jumpDelayMs + jumpFlightMs);
+    }
+}
+
+// ---- 勝敗 ----
+
+// 最後の手のマスから距離の順に、勝者のマークが波のように光る
+export function fxWinWave(state, winner, from) {
+    if (reducedMotion()) return;
+    const { waveStepMs, waveMs } = FX.result;
+    for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+            if (state.board[r][c] !== winner) continue;
+            const d = from ? Math.max(Math.abs(r - from[0]), Math.abs(c - from[1])) : 0;
+            const { face } = cellAt(r, c);
+            face.style.setProperty('--d', `${d * waveStepMs}ms`);
+            flashClass(face, 'fx-win-wave', d * waveStepMs + waveMs);
+        }
+    }
+}
+
+// 負け: 盤面全体の彩度を落とす
+export function fxLoseFade() {
+    el.board.classList.add('fx-lose');
+}
+
+// 勝ちの文字のノイズ (色ずれと左右の揺れ・スキャンラインのちらつき) を最初から流し直す。
+// CSS アニメーションは同じ名前のままでは流し直せないので、同じ内容で名前だけ違う 2 つ (noise-a / noise-b) を交互に付ける。
+// 負けの文字には効かない (CSS が .is-lose を除いている)
+function fxBannerNoise(text) {
+    if (reducedMotion()) return;
+    const next = text.classList.contains('noise-a') ? 'noise-b' : 'noise-a';
+    text.classList.remove('noise-a', 'noise-b');
+    text.classList.add(next);
+}
+
+// 盤面の中央に大きな文字 (YOU WIN! など)。lose: 負けの見た目 (グリッチ)。
+// 文字の下に副題 (CPU のレベル) とボタン (REPLAY / MENU / ANALYZE) を置く (どちらも showResultActions が出すまで隠れている)。
+// 結果ダイアログは無く、勝敗の表示とボタンはこの 1 つにまとまっている
+export function fxBanner(text, mark, { lose = false } = {}) {
+    const banner = fxElement(`fx-banner${lose ? ' is-lose' : ''}`, mark);
+    el.board.classList.add('fx-result'); // 背景の盤面を少し暗くする
+    // 文字は内側の glyph に入れる。ノイズ (色ずれ) のアニメーションだけを流し直せるように、出現のアニメーションとは別の要素にしてある
+    const label = document.createElement('span');
+    label.className = 'fx-banner__text';
+    label.dataset.text = text;
+    const glyph = document.createElement('span');
+    glyph.className = 'fx-banner__glyph';
+    glyph.textContent = text;
+    label.appendChild(glyph);
+    const sub = document.createElement('p');
+    sub.className = 'fx-banner__sub';
+    sub.hidden = true;
+    const actions = document.createElement('div');
+    actions.className = 'fx-banner__actions';
+    for (const [act, name, klass] of [['replay', 'REPLAY', ' fx-btn--primary'], ['menu', 'MENU', ''], ['analyze', 'ANALYZE', ' fx-btn--wide']]) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `fx-btn${klass}`;
+        btn.dataset.act = act;
+        btn.textContent = name;
+        btn.disabled = true;
+        actions.appendChild(btn);
+    }
+    banner.append(label, sub, actions);
+}
+
+// 盤面中央の文字の下に、副題とボタンを出す。押せるようになるまで少し待つ (飛ばすタップで押してしまわないため)。
+// canAnalyze: ANALYZE を出すか (2 人の対局のみ)。subtitle: CPU 戦で戦った CPU のレベル (空なら出さない)
+export function showResultActions({ canAnalyze = false, subtitle = '' } = {}) {
+    const banner = fxLayer?.querySelector('.fx-banner');
+    if (!banner) return;
+    const sub = banner.querySelector('.fx-banner__sub');
+    sub.textContent = subtitle;
+    sub.hidden = !subtitle;
+    banner.querySelector('[data-act="analyze"]').hidden = !canAnalyze;
+    banner.classList.add('is-actions');
+    setTimeout(() => {
+        if (!banner.isConnected) return;
+        banner.querySelectorAll('.fx-btn').forEach((b) => { b.disabled = false; });
+        if (!el.gameScreen.hidden) banner.querySelector('[data-act="replay"]').focus();
+    }, FX.result.actionsEnableMs);
+}
+
+// 分析画面から戻ったとき: ANALYZE にフォーカス
+export function focusResultAnalyze() {
+    const btn = fxLayer?.querySelector('.fx-btn[data-act="analyze"]');
+    if (btn && !btn.hidden && !btn.disabled) btn.focus();
+}
+
+// ドット絵の花火 (勝者の色と白の四角い粒)
+export function fxFireworks(mark) {
+    if (reducedMotion()) return;
+    const { fireworks, fireworkSparks, fireworkStepMs, fireworkMs } = FX.result;
+    const W = el.board.clientWidth;
+    const H = el.board.clientHeight;
+    for (let k = 0; k < fireworks; k++) {
+        setTimeout(() => {
+            if (!fxLayer.isConnected) return;
+            const x = W * (0.2 + Math.random() * 0.6);
+            const y = H * (0.15 + Math.random() * 0.45);
+            const reach = Math.min(W, H) * (0.18 + Math.random() * 0.08);
+            for (let i = 0; i < fireworkSparks; i++) {
+                const a = (i / fireworkSparks) * Math.PI * 2 + Math.random() * 0.2;
+                const dist = reach * (0.7 + Math.random() * 0.3);
+                const px = fxElement(`fx-px${i % 3 === 0 ? ' is-white' : ''}`, mark);
+                px.style.cssText = `left:${x}px;top:${y}px;--dx:${(Math.cos(a) * dist).toFixed(1)}px;--dy:${(Math.sin(a) * dist).toFixed(1)}px;`;
+                removeLater(px, fireworkMs);
+            }
+        }, k * fireworkStepMs);
+    }
+}
+
+// ---- 形勢バー (勝敗) ----
+
+// 勝者の側が 100% までゆっくり伸びる (溜め)。lose: 負けの見た目 (伸びた後に暗くなる)。
+// 多人数戦などで形勢バーを出していなかった対局では、等分から伸ばす
+export function fxGaugeFill(marks, winner, lose) {
+    const bar = el.advantageBar;
+    bar.classList.remove(...MARK_CLASSES);
+    bar.classList.add(MARK_CLASS[winner], 'fx-charge');
+    if (bar.classList.contains('is-off')) {
+        renderAdvantage(marks, Object.fromEntries(marks.map(m => [m, 1 / marks.length])));
+        void bar.offsetWidth; // 等分の幅を反映させてから伸ばす
+    }
+    renderAdvantage(marks, Object.fromEntries(marks.map(m => [m, m === winner ? 1 : 0])));
+    if (lose) bar.classList.add('fx-dim');
+}
+
+// 100% になった瞬間: バーが太く光って震え、光の筋が走る。火花と「100%」の文字が飛び出す。
+// burst = false なら (演出を飛ばしたとき) 太く光った最後の見た目だけにする
+export function fxGaugeFull(burst = true) {
+    const bar = el.advantageBar;
+    bar.classList.add('fx-full');
+    if (!burst || reducedMotion()) return;
+    const { gaugeBurstMs, gaugeSparks } = FX.result;
+    flashClass(bar, 'fx-burst', gaugeBurstMs);
+    const markClass = [...bar.classList].find(k => MARK_CLASSES.includes(k));
+    const W = el.advantageFx.clientWidth;
+    spawnGaugeSparks(markClass, gaugeSparks, () => Math.random() * W);
+    gaugePop('100%', markClass);
+}
+
+// 形勢バーから火花を飛ばす (多くは上の HUD の方へ)。x(): 火花ごとの横の位置 (px)
+function spawnGaugeSparks(markClass, count, x) {
+    const layer = el.advantageFx;
+    for (let i = 0; i < count; i++) {
+        const spark = document.createElement('div');
+        spark.className = `fx-gauge-spark ${markClass}${i % 3 === 0 ? ' is-white' : ''}`;
+        const up = Math.random() < 0.7;
+        const dx = (Math.random() - 0.5) * 60;
+        const dy = (up ? -1 : 1) * (14 + Math.random() * 46);
+        spark.style.cssText = `left:${x().toFixed(1)}px;--dx:${dx.toFixed(1)}px;--dy:${dy.toFixed(1)}px;`
+            + `animation-delay:${Math.round(Math.random() * 120)}ms;`;
+        layer.appendChild(spark);
+        removeLater(spark, FX.result.gaugeSparkMs + 120);
+    }
+}
+
+// 形勢バーの上に飛び出して消える文字 (100% など)。left: 横の位置 (px。省略で中央)
+function gaugePop(text, markClass, left = null) {
+    const pop = document.createElement('div');
+    pop.className = `fx-gauge-pop ${markClass}`;
+    pop.textContent = text;
+    if (left !== null) pop.style.left = `${left.toFixed(1)}px`;
+    el.advantageFx.appendChild(pop);
+    removeLater(pop, FX.result.gaugePopMs);
+}
+
+// 画面全体が一瞬、勝者の色で光る (盤面中央の文字が出る瞬間)
+export function fxScreenFlash(mark) {
+    if (reducedMotion()) return;
+    const flash = document.createElement('div');
+    flash.className = `fx-screen-flash ${MARK_CLASS[mark]}`;
+    el.gameScreen.appendChild(flash);
+    removeLater(flash, FX.result.screenFlashMs);
+}
+
+// ---- 逆転 (人間が打った手で、その人の勝率が大きく上がって不利から有利に変わった。順番と時間は fx.js の swing) ----
+
+// 画面全体の色が 2 回反転し (ネガ)、画面全体が揺れる。逆転ととどめで使う
+//   cfg: { invertMs: 反転の長さ, quakeMs: 画面の揺れの長さ, quakePx: 揺れの幅 } (gameConfig.js の FX.swing / FX.finisher)
+export function fxInvertHit({ invertMs, quakeMs, quakePx }) {
+    if (reducedMotion()) return;
+    const invert = document.createElement('div');
+    invert.className = 'fx-invert';
+    invert.style.setProperty('--fx-swing-invert', `${invertMs}ms`);
+    document.body.appendChild(invert);
+    removeLater(invert, invertMs);
+    el.gameScreen.style.setProperty('--fx-quake', `${quakeMs}ms`);
+    el.gameScreen.style.setProperty('--fx-quake-px', `${quakePx}px`);
+    flashClass(el.gameScreen, 'fx-quake', quakeMs);
+}
+
+// 白黒にする (on = false で色を戻す)。盤面のマスと HUD が白黒になり、打ったマス (origin) と打った人のチップ、
+// 形勢バー・演出の層 (文字・火花) だけ色が残る。逆転ととどめで使う
+export function fxSwingMono(on, origin = null, mover = null) {
+    el.board.classList.toggle('fx-mono', on);
+    el.hud.classList.toggle('fx-mono', on);
+    for (const entry of cells) entry.face.classList.remove('fx-swing-origin');
+    for (const chip of el.hud.children) chip.classList.toggle('fx-keep', on && chip.dataset.mark === mover);
+    if (on && origin) cellAt(origin[0], origin[1]).face.classList.add('fx-swing-origin');
+}
+
+// 盤面に REVERSAL! が斜めに叩きつけられて、流れて消える
+export function fxSwingText(mark) {
+    if (reducedMotion()) return;
+    const box = fxElement('fx-swing-text', mark);
+    const label = document.createElement('span');
+    label.textContent = FX.swing.label;
+    box.appendChild(label);
+    removeLater(box, FX.swing.textMs);
+}
+
+// 形勢バー: 打った人の色で光り、その人の側が打つ前の値から新しい値まで伸びる
+export function fxSwingBar(marks, mover, probs) {
+    const bar = el.advantageBar;
+    bar.classList.remove(...MARK_CLASSES);
+    bar.classList.add(MARK_CLASS[mover], 'fx-surge', 'fx-swing-charge');
+    renderAdvantage(marks, probs);
+    for (const seg of bar.children) seg.classList.toggle('is-surge', seg.dataset.mark === mover);
+}
+
+// 伸びきった瞬間: バーが太くなって震え、光の筋が走り、境目から火花と「+NN%」(上がった勝率) が飛び出す
+export function fxSwingBurst(marks, mover, probs, gain) {
+    if (reducedMotion()) return;
+    const bar = el.advantageBar;
+    flashClass(bar, 'fx-burst', FX.result.gaugeBurstMs);
+    const W = el.advantageFx.clientWidth;
+    const edge = probs[marks[0]] * W; // 2 つの区間の境目 (打った人の区間の先端)
+    spawnGaugeSparks(MARK_CLASS[mover], FX.swing.sparks, () => edge + (Math.random() - 0.5) * 24);
+    if (gain >= 0.01) gaugePop(`+${Math.round(gain * 100)}%`, MARK_CLASS[mover], Math.min(W - 28, Math.max(28, edge)));
+}
+
+// 逆転の演出を終える (色を戻し、バーを通常の見た目に)
+export function fxSwingEnd() {
+    fxSwingMono(false);
+    const bar = el.advantageBar;
+    bar.classList.remove('fx-surge', 'fx-swing-charge', 'fx-burst', ...MARK_CLASSES);
+    for (const seg of bar.children) seg.classList.remove('is-surge');
+}
+
+// ---- クリティカル (好手と悪手に分かれる局面で、好手を選んだ。順番と時間は fx.js の critical) ----
+
+// 盤面が暗くなり、打ったマスだけが光る。選ばなかった悪手のマス (bad: [[行, 列], …]) に赤い ✕ が順に現れる。画面が少し揺れる
+export function fxCriticalStart(move, bad) {
+    const { color, badStepMs, badMaxDelayMs, quakeMs, quakePx } = FX.critical;
+    el.board.style.setProperty('--crit', color);
+    el.board.classList.add('fx-crit');
+    if (move) {
+        cellAt(move[0], move[1]).face.classList.add('fx-crit-origin');
+        const { x, y, w } = cellBox(move[0], move[1]);
+        const ring = fxElement('fx-ring fx-crit-ring');
+        ring.style.cssText = `--mc:${color};left:${x - w * 1.6}px;top:${y - w * 1.6}px;width:${w * 3.2}px;height:${w * 3.2}px;animation-duration:560ms;`;
+        removeLater(ring, 600);
+    }
+    const step = Math.min(badStepMs, badMaxDelayMs / Math.max(1, bad.length));
+    bad.forEach(([r, c], i) => {
+        const { face } = cellAt(r, c);
+        face.style.setProperty('--crit-d', `${Math.round(i * step)}ms`);
+        face.classList.add('fx-crit-bad');
+    });
+    if (reducedMotion()) return;
+    el.gameScreen.style.setProperty('--fx-quake', `${quakeMs}ms`);
+    el.gameScreen.style.setProperty('--fx-quake-px', `${quakePx}px`);
+    flashClass(el.gameScreen, 'fx-quake', quakeMs);
+}
+
+// 光の筋が盤面を斜めに横切り、CRITICAL! が叩きつけられる (下に、避けた悪手の数)。打ったマスから光の粒が飛び散る
+export function fxCriticalSlash(move, badCount) {
+    if (reducedMotion()) return;
+    const { color, slashMs, textMs, sparks, label } = FX.critical;
+    const slash = fxElement('fx-crit-slash');
+    slash.style.cssText = `--mc:${color};--fx-crit-slash:${slashMs}ms;`;
+    removeLater(slash, slashMs + 50);
+
+    const box = fxElement('fx-crit-text');
+    box.style.cssText = `--mc:${color};--fx-crit-text:${textMs}ms;`;
+    const main = document.createElement('span');
+    main.className = 'fx-crit-text__main';
+    main.textContent = label;
+    main.dataset.text = label;
+    const sub = document.createElement('span');
+    sub.className = 'fx-crit-text__sub';
+    sub.textContent = `${badCount} ${badCount === 1 ? 'TRAP' : 'TRAPS'} AVOIDED`;
+    box.append(main, sub);
+    removeLater(box, textMs);
+
+    if (!move) return;
+    const { x, y, w } = cellBox(move[0], move[1]);
+    for (let i = 0; i < sparks; i++) {
+        const angle = (i / sparks) * Math.PI * 2 + Math.random() * 0.4;
+        const dist = w * (1.2 + Math.random() * 1.8);
+        const spark = fxElement('fx-crit-spark');
+        spark.style.cssText = `--mc:${color};left:${x}px;top:${y}px;--dx:${Math.cos(angle) * dist}px;--dy:${Math.sin(angle) * dist}px;`;
+        removeLater(spark, 700);
+    }
+}
+
+// クリティカルの演出を終える (盤面の明るさを戻す)
+export function fxCriticalEnd() {
+    el.board.classList.remove('fx-crit');
+    for (const entry of cells) {
+        entry.face.classList.remove('fx-crit-origin', 'fx-crit-bad');
+        entry.face.style.removeProperty('--crit-d');
+    }
+}
+
+// ---- チャンス (相手の手の後、プレイヤーに逆転のチャンスが来た。順番と時間は fx.js の chance) ----
+
+// 盤面が 2 回脈打ち (鼓動)、金色の枠が光る。プレイヤーのチップが光る。
+// blunder (パターン ①) なら、相手が打ったマス (oppMove) に ?? が付き、形勢バーが光って「+NN%」(gain) が飛び出す
+export function fxChanceStart({ marks, player, oppMove, blunder, gain, probs }) {
+    const { color, beatMs } = FX.chance;
+    const frame = fxElement('fx-chance-frame');
+    frame.style.setProperty('--mc', color);
+    for (const chip of el.hud.children) chip.classList.toggle('fx-chance-chip', chip.dataset.mark === player);
+    if (blunder && oppMove) {
+        const { x, y, w } = cellBox(oppMove[0], oppMove[1]);
+        const qq = fxElement('fx-chance-qq');
+        qq.textContent = '??';
+        qq.style.cssText = `left:${x}px;top:${y - w * 0.5}px;font-size:${Math.max(12, w * 0.42)}px;`;
+    }
+    if (blunder && probs) {
+        el.advantageBar.classList.add('fx-chance');
+        el.advantageBar.style.setProperty('--crit', color);
+        if (!reducedMotion()) {
+            const W = el.advantageFx.clientWidth;
+            const edge = probs[marks[0]] * W;
+            gaugePop(`+${Math.round(gain * 100)}%`, MARK_CLASS[player], Math.min(W - 28, Math.max(28, edge)));
+        }
+    }
+    if (reducedMotion()) return;
+    flashClass(el.board, 'fx-heartbeat', beatMs);
+}
+
+// CHANCE! が弾んで現れ、下に理由 (① 相手の悪手 / ② 逆転の手がある)。枠の周りに星がきらめく
+export function fxChanceText(blunder) {
+    if (reducedMotion()) return;
+    const { color, label, textMs, stars } = FX.chance;
+    const box = fxElement('fx-chance-text');
+    box.style.cssText = `--mc:${color};`;
+    const main = document.createElement('span');
+    main.className = 'fx-chance-text__main';
+    main.textContent = label;
+    const sub = document.createElement('span');
+    sub.className = 'fx-chance-text__sub';
+    sub.textContent = blunder ? 'OPPONENT BLUNDER' : 'A REVERSAL MOVE EXISTS';
+    box.append(main, sub);
+    removeLater(box, textMs);
+
+    // 星: 盤面の外周のあたりに散らばる
+    for (let i = 0; i < stars; i++) {
+        const star = fxElement('fx-chance-star');
+        const t = Math.random() * 4;
+        const side = Math.floor(t);
+        const u = (t - side) * 100;
+        const [left, top] = [[u, 0], [100, u], [100 - u, 100], [0, 100 - u]][side];
+        star.style.cssText = `--mc:${color};left:${left}%;top:${top}%;animation-delay:${Math.round(Math.random() * 500)}ms;`;
+        removeLater(star, 1200);
+    }
+}
+
+// チャンスの演出を終える (枠・?? を消し、チップと形勢バーを通常の見た目に)
+export function fxChanceEnd() {
+    fxLayer?.querySelectorAll('.fx-chance-frame, .fx-chance-qq').forEach(x => x.remove());
+    for (const chip of el.hud.children) chip.classList.remove('fx-chance-chip');
+    el.advantageBar.classList.remove('fx-chance');
 }

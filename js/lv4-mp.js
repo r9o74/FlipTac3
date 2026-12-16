@@ -45,8 +45,12 @@ export function newMpPos(size, np) {
 // rules.js の状態から MpPos を作る。脱落の着手数は rules.js が持たないので、すでに脱落した人は脱落した順の番号
 // (0, 1, …) で代用する。探索の中で使うのは「生存中か」と、終局の順位 (λ の項) だけで、探索中に脱落する人の値は
 // 局面の着手数 (盤上の石の数) 以降なので、すでに脱落した人より後になる。
+// rules.js は詰んだ人をその場で脱落させるが、学習側 (と applyToPos) は手番が回ってきたときに脱落させる。
+// 学習時と同じ局面にするため、旧ルールではまだ生き残っている人 (state.deferred) は生存中として扱う。
 export function mpPosFromState(state) {
-    const { size, board, lastMove, marks, eliminated } = state;
+    const { size, board, lastMove, marks } = state;
+    const deferred = state.deferred ?? [];
+    const eliminated = state.eliminated.filter(m => !deferred.includes(m));
     const cells = new Int8Array(size * size);
     let stones = 0;
     for (let r = 0; r < size; r++) {

@@ -1,7 +1,7 @@
 // メニューの設定 (人数・席ごとのプレイヤー/CPU・盤面サイズ) の規則。純粋な関数だけで、DOM / ort には依存しない。
 // 設定 s は不変として扱い、変更は新しいオブジェクトを返す。変更のたびに constrain で矛盾 (使えないサイズ・レベル) を直す。
 //
-//   s = { players: 2〜5, seats: [{ cpu: boolean, level: 内部のレベル番号 } × 5 (席は X, O, Δ, #, & の順)], size, soundOn }
+//   s = { players: 2〜5, seats: [{ cpu: boolean, level: 内部のレベル番号 } × 5 (席は X, O, Δ, #, & の順)], size, soundOn, vibrateOn }
 //
 // 内部のレベル番号 (ai.js 冒頭を参照): 2 人戦は 1・2・3・6(メニューの Lv.4)・4(NEW AI)・5(αβ)、3 人以上は 21〜25 (多人数の NEW AI)。
 // 席が使うレベルの一覧は人数で変わる (2 人戦 / 3 人以上の 2 通り)。人数を 2 ↔ 3 以上で切り替えたときは、一覧の中の相対位置で対応させる。
@@ -108,6 +108,7 @@ export const DEFAULTS = Object.freeze({
     seats: Object.freeze(range(0, MAX_SEATS - 1).map(i => Object.freeze({ ...(DEFAULT_SEATS[i] ?? { cpu: false, level: 1 }) }))),
     size: 5,
     soundOn: true,
+    vibrateOn: true,
 });
 
 function freshSeats() {
@@ -118,8 +119,12 @@ function freshSeats() {
 // 古い形式: { players: 1 (CPU 戦) / 2〜5 (対人戦), cpuLevel, humanFirst, size }
 export function sanitize(raw) {
     raw = raw && typeof raw === 'object' ? raw : {};
-    const s = { players: DEFAULTS.players, seats: freshSeats(), size: DEFAULTS.size, soundOn: DEFAULTS.soundOn };
+    const s = {
+        players: DEFAULTS.players, seats: freshSeats(), size: DEFAULTS.size,
+        soundOn: DEFAULTS.soundOn, vibrateOn: DEFAULTS.vibrateOn,
+    };
     if (typeof raw.soundOn === 'boolean') s.soundOn = raw.soundOn;
+    if (typeof raw.vibrateOn === 'boolean') s.vibrateOn = raw.vibrateOn;
     if (Number.isInteger(raw.size)) s.size = raw.size;
 
     if (Array.isArray(raw.seats)) {

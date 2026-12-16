@@ -16,6 +16,8 @@ test('既定値: 2 人戦、X がプレイヤーで O が CPU Lv.1', () => {
     assert.deepEqual(activeSeats(s).map(x => [x.mark, x.cpu, x.level]), [['X', false, 1], ['O', true, 1]]);
     assert.equal(s.size, 5);
     assert.equal(s.soundOn, true);
+    assert.equal(s.vibrateOn, true);
+    assert.equal(sanitize({ vibrateOn: false }).vibrateOn, false);
     assert.equal(Object.isFrozen(DEFAULTS), true);
 });
 

@@ -10,6 +10,18 @@ import {
 // training/tools/gen_lv4_mp_vectors.py が作る (Python の engine_mp / features_mp / mcts_mp の出力)
 const vectors = JSON.parse(readFileSync(new URL('./data/lv4_mp_vectors.json', import.meta.url)));
 
+// 探索用の局面 (学習側と同じ旧ルール: 手番が回ってきたら脱落) を、終局まで乱数で進める
+function playOut(pos, rand) {
+    const buf = new Int16Array(4 * pos.size);
+    while (pos.winner < 0) {
+        const n = scanMoves(pos, pos.turn, buf);
+        pos = applyToPos(pos, buf[Math.floor(rand() * n)]);
+    }
+    return pos;
+}
+
+// rules.js は詰んだ人をその場で脱落させる。探索用の局面は旧ルールのままなので、
+// 「旧ルールでもすでに脱落 + state.deferred = rules.js の脱落者」で、勝者は同じになる
 test('MpPos: 合法手・脱落・勝者が rules.js と一致する (2〜5 人の乱数対局)', () => {
     let seed = 777;
     const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
@@ -37,11 +49,18 @@ test('MpPos: 合法手・脱落・勝者が rules.js と一致する (2〜5 人�
                     const [r, c] = moves[Math.floor(rand() * moves.length)];
                     state = applyMove(state, r, c);
                     pos = applyToPos(pos, r * size + c);
-                    assert.deepEqual(state.eliminated.map(m => state.marks.indexOf(m)).sort(),
-                        [...pos.elim.keys()].filter(p => pos.elim[p] >= 0).sort());
-                    assert.equal(pos.winner >= 0, state.status === 'finished');
-                    if (state.status === 'finished') assert.equal(pos.winner, state.marks.indexOf(state.winner));
-                    else assert.equal(pos.turn, state.turn);
+                    const posOut = [...pos.elim.keys()].filter(p => pos.elim[p] >= 0);
+                    for (const p of posOut) assert.ok(state.eliminated.includes(state.marks[p]));
+                    if (state.status === 'finished') {
+                        // 旧ルールではまだ続くことがある (勝負が決まった後の手)。最後まで進めても勝者は同じ
+                        if (pos.winner < 0) pos = playOut(pos, rand);
+                        assert.equal(pos.winner, state.marks.indexOf(state.winner));
+                    } else {
+                        assert.equal(pos.winner, -1);
+                        assert.equal(pos.turn, state.turn);
+                        assert.deepEqual(state.deferred.map(m => state.marks.indexOf(m)).sort(),
+                            state.eliminated.map(m => state.marks.indexOf(m)).filter(p => !posOut.includes(p)).sort());
+                    }
                 }
             }
         }

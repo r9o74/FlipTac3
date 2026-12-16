@@ -257,7 +257,7 @@ function renderChart(turning) {
                 + `: ${names[view]}の勝率 ${pct(ev.prob[view])}`,
         });
     }
-    el.chart.innerHTML = chartSvg({ points, maxPly: review.n, cursor: pointOfStep(current), idPrefix: 'an', ariaLabel: `${names[view]}の勝率の推移`, ...CHART })
+    el.chart.innerHTML = chartSvg({ points, maxPly: review.n, cursor: pointOfStep(current), topMark: view, bottomMark: other(view), idPrefix: 'an', ariaLabel: `${names[view]}の勝率の推移`, ...CHART })
         + `<div class="an-chart__legend"><span style="color:${markColor(view)}">● ${esc(names[view])}が打った後</span>`
         + `<span style="color:${markColor(other(view))}">● ${esc(names[other(view)])}が打った後</span>`
         + `<span style="color:#aab">● 開始</span>`
@@ -358,7 +358,7 @@ function renderTurning(sum) {
         return;
     }
     if (!sum.turning.length) {
-        el.turning.innerHTML = `<div class="an-sub">手の選び方で勝率が ${ANALYSIS.turning.minSpread} ポイント以上変わる局面はありませんでした</div>`;
+        el.turning.innerHTML = `<div class="an-sub">転機指数が ${ANALYSIS.turning.minIndex} 以上の局面はありませんでした</div>`;
         return;
     }
     el.turning.innerHTML = sum.turning.map((k) => {
@@ -371,7 +371,7 @@ function renderTurning(sum) {
         const played = st.cands[st.playedIndex];
         return `<button type="button" class="an-tp${k === current ? ' is-current' : ''}" data-ply="${k}">`
             + `<span class="an-tp__head"><span>${k + 1} 手目 ${who(st.mover)}</span>${gradeTag(ch.grade)}</span>`
-            + `<span class="an-sub">選択肢 ${st.cands.length} 手 · 幅 ${pts(ch.spread)} ポイント</span>`
+            + `<span class="an-sub">転機指数 ${sum.turningInfo[k].index.toFixed(0)} · 幅 ${pts(ch.spread)} · 勝率の変動 ${pts(sum.turningInfo[k].swing)} ポイント (選択肢 ${st.cands.length} 手)</span>`
             + `<span>有力な手 ${good.map(c => `${coord(c.move)} ${pct(c.prob)}`).join('、')}</span>`
             + (restCount > 0 ? `<span class="an-sub">ほか ${restCount} 手は ${pct(restMax)} 以下</span>` : '')
             + `<span>選んだ手 ${coord(played.move)} ${pct(played.prob)}</span>`
