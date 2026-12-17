@@ -2,7 +2,7 @@
 
 import { currentMark, isValidMove, isPerimeter, MARKS } from './rules.js';
 import { setupRulesHelp } from './rules-help.js';
-import { shatterPieces, area, centroid } from './shatter.js';
+import { shatterPieces, area, centroid, crackPlan, shardsFromCrack } from './shatter.js';
 import { ADVANTAGE_BAR, FX } from './gameConfig.js';
 
 const $ = (id) => document.getElementById(id);
@@ -428,6 +428,7 @@ function applyFxTiming() {
     ms('--fx-shockwave', f.shockwaveMs);
     ms('--fx-stuck', e.stuckMs);
     ms('--fx-shatter', e.shatterMs);
+    ms('--fx-crack-run', e.crackRunMs);
     ms('--fx-wave', r.waveMs);
     ms('--fx-banner', r.bannerMs);
     ms('--fx-firework', r.fireworkMs);
@@ -491,6 +492,7 @@ function removeLater(node, ms) {
 // 演出をすべて消す (対局を離れる・やり直すとき)
 export function clearFx() {
     fxLayer?.replaceChildren();
+    cracks.clear();
     el.advantageFx.replaceChildren();
     el.advantageBar.classList.remove('fx-charge', 'fx-full', 'fx-burst', 'fx-dim', ...MARK_CLASSES);
     document.querySelectorAll('.fx-screen-flash').forEach(x => x.remove());
@@ -568,18 +570,130 @@ export function fxChipShake(mark) {
     if (chip && !reducedMotion()) flashClass(chip, 'fx-chip-shake', FX.elimination.stuckMs);
 }
 
+// 最後に置いたマスに入るひび。割れたビスケットのように、割れ目に沿ってマスが分かれ、破片が少しずつずれて傾く。
+//   stage 1 (小): 割れ目 1 本で 2 つに割れる。stage 2 (大): 割れ目が増え (既にある割れ目から枝分かれ)、ずれが大きくなる
+// 割れ方は js/shatter.js の crackPlan。破片はマスの複製を多角形で切り抜いたもの (砕け散る破片と同じ仕組み) で、
+// 割れ目は破片ごとに縁へ半分ずつ描く (黒い割れ目と明るい欠け口)。元のマスは隠し、fxShatter が破片を砕いて飛ばす
+const cracks = new Map(); // 'r,c' → { plan, node, stage, offsets: [{ x, y, rot }] (今の段階の破片ごとのずれ) }
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const polygonCss = (poly) => `polygon(${poly.map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(',')})`;
+
+// マスの複製 (演出のクラスは付けない)
+function cellCopy(cell) {
+    const copy = cell.cloneNode(true);
+    copy.firstElementChild.className = 'cell__face';
+    copy.removeAttribute('aria-label');
+    copy.tabIndex = -1;
+    copy.disabled = true;
+    return copy;
+}
+
+// 割れ目の線 (破片の中に置き、破片の多角形で切り抜かれる)。lines: crackPlan の lines。
+//   run: この段階で入った割れ目を走らせる (それ以外は最初から端まで)
+function crackSvg(lines, w, stage, run) {
+    const { line, minLinePx } = FX.elimination.crack;
+    const width = Math.max(minLinePx[stage - 1], w * line[stage - 1]);
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${w} ${w}`);
+    svg.style.setProperty('--crack-w', `${width.toFixed(1)}px`);
+    const fresh = [];
+    for (const { from, to, isNew } of lines) {
+        for (const klass of ['fx-crack__halo', 'fx-crack__core']) {
+            const path = document.createElementNS(SVG_NS, 'path');
+            path.setAttribute('class', klass);
+            path.setAttribute('d', `M${(from[0] * w) / 100} ${(from[1] * w) / 100}L${(to[0] * w) / 100} ${(to[1] * w) / 100}`);
+            path.setAttribute('pathLength', '1');
+            if (run && isNew) fresh.push(path);
+            else path.style.strokeDashoffset = '0';
+            svg.appendChild(path);
+        }
+    }
+    return { svg, fresh };
+}
+
+export function fxCrack([r, c], stage) {
+    const E = FX.elimination;
+    const key = `${r},${c}`;
+    const { cell, face } = cellAt(r, c);
+    const { left, top, w } = cellBox(r, c);
+    let crack = cracks.get(key);
+    if (!crack) {
+        const node = fxElement('fx-crack');
+        node.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${w}px;`;
+        crack = { plan: crackPlan(Math.random, E.crack), node, offsets: [] };
+        cracks.set(key, crack);
+        face.classList.add('fx-cracked'); // 元のマスは隠す (破片が代わりに見える)
+    }
+    const { pieces, parents, lines } = crack.plan.stages[stage - 1];
+    const still = reducedMotion();
+    const { drift, tilt } = E.crack;
+    // ずれ: マスの中心から破片の中心の向きへ。傾きはランダム
+    const offsets = pieces.map((poly) => {
+        if (still) return { x: 0, y: 0, rot: 0 };
+        const [gx, gy] = centroid(poly);
+        const len = Math.hypot(gx - 50, gy - 50) || 1;
+        const d = w * drift[stage - 1];
+        return {
+            x: ((gx - 50) / len) * d,
+            y: ((gy - 50) / len) * d,
+            rot: (Math.random() < 0.5 ? -1 : 1) * tilt[stage - 1] * (0.5 + Math.random() * 0.5),
+        };
+    });
+    const place = (node, { x, y, rot }) => { node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${rot.toFixed(1)}deg)`; };
+
+    const nodes = [];
+    const fresh = [];
+    crack.node.replaceChildren();
+    pieces.forEach((poly, i) => {
+        const [gx, gy] = centroid(poly);
+        const piece = document.createElement('div');
+        piece.className = 'fx-crack__piece';
+        piece.style.clipPath = polygonCss(poly);
+        piece.style.transformOrigin = `${gx.toFixed(1)}% ${gy.toFixed(1)}%`;
+        // 1 つ前の段階で、この破片が属していた破片の位置から動き出す
+        place(piece, stage > 1 ? crack.offsets[parents[i]] ?? { x: 0, y: 0, rot: 0 } : { x: 0, y: 0, rot: 0 });
+        const lineSvg = crackSvg(lines, w, stage, true);
+        piece.append(cellCopy(cell), lineSvg.svg);
+        crack.node.appendChild(piece);
+        nodes.push(piece);
+        fresh.push(...lineSvg.fresh);
+    });
+    void crack.node.offsetWidth; // ずれる前の位置・走る前の割れ目から動かす
+    nodes.forEach((piece, i) => place(piece, offsets[i]));
+    for (const path of fresh) path.style.strokeDashoffset = '0';
+    crack.offsets = offsets;
+    crack.stage = stage;
+    if (!still) flashClass(crack.node, stage >= 2 ? 'fx-crack-hit-big' : 'fx-crack-hit', 260);
+}
+
 // 砕け散る破片: マスの複製を、割れ方のパターン (js/shatter.js。マスごとにランダム) の多角形で切り抜いて飛ばす。
 // 小さい破片ほど遠くへ飛んでよく回り、大きい破片は近くに重く落ちる。盤面全体も揺れる。
-// 呼ぶ前のマスの見た目を複製するので、脱落色への描き替え (renderBoard) はこの後に呼ぶ
+// 呼ぶ前のマスの見た目を複製するので、脱落色への描き替え (renderBoard) はこの後に呼ぶ。
+// ひびが入ったマス (fxCrack) は、ひびで分かれてずれた破片が、さらに細かく割れて今の位置から飛ぶ (割れ目の線も一緒に飛ぶ)
 export function fxShatter(targets) {
+    const planned = new Map();
+    for (const [r, c] of targets) {
+        const crack = cracks.get(`${r},${c}`);
+        if (!crack) continue;
+        crack.node.remove();
+        cracks.delete(`${r},${c}`);
+        cellAt(r, c).face.classList.remove('fx-cracked');
+        planned.set(`${r},${c}`, crack);
+    }
     if (reducedMotion()) return;
     const { shatterMs, shatterPatterns, quakeMs, quakePx } = FX.elimination;
     if (targets.length > 0) fxQuake(quakeMs, quakePx);
     for (const [r, c] of targets) {
         const { cell } = cellAt(r, c);
         const box = cellBox(r, c);
-        const { pieces } = shatterPieces(shatterPatterns);
-        for (const poly of pieces) {
+        const crack = planned.get(`${r},${c}`);
+        const stage = crack?.stage ?? 0;
+        const shards = crack
+            ? shardsFromCrack(Math.random, crack.plan.stages[stage - 1].pieces, FX.elimination.crack)
+            : shatterPieces(shatterPatterns).pieces.map(poly => ({ poly, parent: -1 }));
+        for (const { poly, parent } of shards) {
+            const start = crack?.offsets[parent] ?? { x: 0, y: 0, rot: 0 };
             const [gx, gy] = centroid(poly);
             // 飛ぶ向き: マスの中心から破片の中心へ (ほぼ中心の破片は上寄りのランダムな向き)
             let dir = Math.atan2(gy - 50, gx - 50);
@@ -590,18 +704,15 @@ export function fxShatter(targets) {
             const fall = box.w * (0.45 + Math.random() * 0.35) * (2.2 - size) * 0.7;
             const rot = (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 160) * size;
             const shard = fxElement('fx-shard');
-            shard.style.cssText = `left:${box.left}px;top:${box.top}px;width:${box.w}px;height:${box.w}px;`
-                + `clip-path:polygon(${poly.map(([x, y]) => `${x.toFixed(1)}% ${y.toFixed(1)}%`).join(',')});`
+            shard.style.cssText = `left:${(box.left + start.x).toFixed(1)}px;top:${(box.top + start.y).toFixed(1)}px;`
+                + `width:${box.w}px;height:${box.w}px;rotate:${start.rot.toFixed(1)}deg;`
+                + `clip-path:${polygonCss(poly)};`
                 + `--cx:${(Math.cos(dir) * box.w * 0.05).toFixed(1)}px;--cy:${(Math.sin(dir) * box.w * 0.05).toFixed(1)}px;`
                 + `--dx:${(Math.cos(dir) * dist).toFixed(1)}px;--dy:${(Math.sin(dir) * dist).toFixed(1)}px;`
                 + `--fall:${fall.toFixed(1)}px;--rot:${Math.round(rot)}deg;`
                 + `transform-origin:${gx.toFixed(1)}% ${gy.toFixed(1)}%;`;
-            const copy = cell.cloneNode(true);
-            copy.firstElementChild.className = 'cell__face'; // 震えなどの演出のクラスは複製しない
-            copy.removeAttribute('aria-label');
-            copy.tabIndex = -1;
-            copy.disabled = true;
-            shard.appendChild(copy);
+            shard.appendChild(cellCopy(cell)); // 震えなどの演出のクラスは複製しない
+            if (crack) shard.appendChild(crackSvg(crack.plan.stages[stage - 1].lines, box.w, stage, false).svg);
             removeLater(shard, shatterMs);
         }
     }
@@ -848,12 +959,13 @@ export function fxScreenFlash(mark) {
 
 // ---- 逆転 (人間が打った手で、その人の勝率が大きく上がって不利から有利に変わった。順番と時間は fx.js の swing) ----
 
-// 画面全体の色が 2 回反転し (ネガ)、画面全体が揺れる。逆転ととどめで使う
+// 画面全体の色が 2 回反転し (ネガ)、画面全体が揺れる。逆転ととどめ (と、脱落で砕ける瞬間に 1 回だけ) で使う
 //   cfg: { invertMs: 反転の長さ, quakeMs: 画面の揺れの長さ, quakePx: 揺れの幅 } (gameConfig.js の FX.swing / FX.finisher)
-export function fxInvertHit({ invertMs, quakeMs, quakePx }) {
+//   once: 反転は 1 回だけ (脱落で砕ける瞬間。とどめの反転から間もないので、点滅を増やしすぎない)
+export function fxInvertHit({ invertMs, quakeMs, quakePx }, once = false) {
     if (reducedMotion()) return;
     const invert = document.createElement('div');
-    invert.className = 'fx-invert';
+    invert.className = once ? 'fx-invert fx-invert--once' : 'fx-invert';
     invert.style.setProperty('--fx-swing-invert', `${invertMs}ms`);
     document.body.appendChild(invert);
     removeLater(invert, invertMs);
@@ -912,7 +1024,7 @@ export function fxSwingEnd() {
 
 // ---- クリティカル (好手と悪手に分かれる局面で、好手を選んだ。順番と時間は fx.js の critical) ----
 
-// 盤面が暗くなり、打ったマスだけが光る。選ばなかった悪手のマス (bad: [[行, 列], …]) に赤い ✕ が順に現れる。画面が少し揺れる
+// 盤面が暗くなり、打ったマスだけが光る。選ばなかった悪手のマス (bad: [[行, 列], …]) に赤い 🚫 (禁止マーク) が順に現れる。画面が少し揺れる
 export function fxCriticalStart(move, bad) {
     const { color, badStepMs, badMaxDelayMs, quakeMs, quakePx } = FX.critical;
     el.board.style.setProperty('--crit', color);

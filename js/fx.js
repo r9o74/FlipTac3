@@ -1,5 +1,6 @@
 // 演出の順番と時間 (仕様: 演出_仕様.md)。要素やクラスの付け外しは ui.js、時間は gameConfig.js の FX。
-//   着手 → とどめ (相手を詰ませたとき) → 脱落 (1 人ずつ、少しずつずらして) → 勝敗 (終局したとき)
+//   着手 → とどめ (相手を詰ませたとき) → 脱落 (1 人ずつ、少しずつずらして。最後に置いたマスに ひび (小) → ひび (大) → 砕ける)
+//   → 勝敗 (終局したとき)
 //   2 人戦では、形勢の解析が届いた後に 逆転 / クリティカル / チャンス のどれか 1 つが割り込むことがある
 // 演出のあいだ main.js は入力を止めて待つ。isAlive() が false (メニューに戻った・やり直した) になったら途中でやめる。
 
@@ -23,7 +24,7 @@ export async function afterMove({ state, move, mover, takenByCpu, isAlive, onOut
     }
 
     const { staggerMs } = FX.elimination;
-    await Promise.all(out.map((mark, i) => eliminate(state, mark, i * staggerMs, isAlive, onOut)));
+    await Promise.all(out.map((mark, i) => eliminate(state, mark, i * staggerMs, i === 0, isAlive, onOut)));
 }
 
 // とどめ: 叩きつけた瞬間 (ヒットストップが明けたとき) に色が 2 回反転して画面全体が揺れ、
@@ -48,9 +49,11 @@ async function finisher(move, mover, takenByCpu, isAlive) {
     return true;
 }
 
-// 1 人分の脱落: 置けないことを見せる (● の周りが震える) → 砕け散る → 脱落色で残る
-async function eliminate(state, mark, delay, isAlive, onOut) {
-    const { stuckMs, shatterMs, reducedFadeMs } = FX.elimination;
+// 1 人分の脱落: 置けないことを見せる (● の周りが震える)。その間に最後に置いたマス (●) に ひび (小) → ひび (大)
+// → その人のマスが全部砕け散る (● はひびと同じ割れ目で。砕ける瞬間に色が 1 回反転して画面全体が揺れる) → 脱落色で残る。
+//   first: 同じ手で脱落した人のうち最初の 1 人か (色の反転と画面の揺れは最初の 1 人だけ)
+async function eliminate(state, mark, delay, first, isAlive, onOut) {
+    const { stuckMs, crackSmallAtMs, crackLargeAtMs, shatterAtMs, shatterMs, reducedFadeMs } = FX.elimination;
     if (delay > 0) await pause(delay);
     if (!isAlive()) return;
 
@@ -58,11 +61,28 @@ async function eliminate(state, mark, delay, isAlive, onOut) {
     if (last) ui.fxStuck(neighbors(state.size, last));
     else ui.fxChipShake(mark);
     haptics.play('stuck');
-    await pause(stuckMs);
+    if (last) {
+        await pause(crackSmallAtMs);
+        if (!isAlive()) return;
+        ui.fxCrack(last, 1);
+        haptics.play('crack');
+        await pause(crackLargeAtMs - crackSmallAtMs);
+        if (!isAlive()) return;
+        ui.fxCrack(last, 2);
+        haptics.play('crackBig');
+        await pause(shatterAtMs - crackLargeAtMs);
+    } else {
+        await pause(stuckMs);
+    }
     if (!isAlive()) return;
 
     // 破片は今の見た目を複製するので、脱落色に描き替える (onOut) より先に作る
-    ui.fxShatter(cellsOf(state, mark));
+    const cells = cellsOf(state, mark);
+    ui.fxShatter(cells);
+    if (first && cells.length > 0) {
+        const { invertMs, screenQuakeMs, screenQuakePx } = FX.elimination;
+        ui.fxInvertHit({ invertMs, quakeMs: screenQuakeMs, quakePx: screenQuakePx }, true);
+    }
     haptics.play('shatter');
     onOut(mark);
     await pause(ui.reducedMotion() ? reducedFadeMs : shatterMs);
@@ -166,7 +186,7 @@ export async function swing({ marks, mover, move, probs, gain, isAlive }) {
 }
 
 // クリティカルの演出 (好手と悪手に分かれる局面で、人間が好手を選んだとき。判定は main.js)。
-//   盤面が暗くなって打ったマスだけが光り、選ばなかった悪手のマスに ✕ が並ぶ → 光の筋が走って CRITICAL! が叩きつけられる
+//   盤面が暗くなって打ったマスだけが光り、選ばなかった悪手のマスに 🚫 が並ぶ → 光の筋が走って CRITICAL! が叩きつけられる
 //   → 盤面の明るさが戻る。終わったら戻る (main.js はそれまで CPU の手と人間の入力を止める)。
 //   move: 打ったマス (調整用パネルから試すときは null でもよい)。bad: 選ばなかった悪手のマス [[行, 列], …]
 export async function critical({ move, bad, isAlive }) {

@@ -1950,6 +1950,95 @@ button.pix {
   }
 }
 
+/* ひび (最後に置いたマスだけ。js/ui.js の fxCrack)。割れたビスケットのように、割れ目に沿ってマスが分かれて少しずつずれる。
+   元のマスは隠し (.fx-cracked)、マスの複製を多角形で切り抜いた破片 (.fx-crack__piece) を並べる。
+   割れ目の線は破片ごとに描き、破片の多角形で切り抜かれるので、縁に半分ずつ見える (黒い割れ目 + 明るい欠け口)。
+   線は stroke-dashoffset で走る (pathLength = 1。1 で隠れ、0 で端まで)。太さ --crack-w は JS がマスの幅から決める */
+.cell__face.fx-cracked {
+  visibility: hidden;
+}
+
+.fx-crack {
+  position: absolute;
+  pointer-events: none;
+}
+
+.fx-crack__piece {
+  position: absolute;
+  inset: 0;
+  transition: transform var(--fx-crack-run) cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.fx-crack__piece>.cell {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fx-crack__piece>svg,
+.fx-shard>svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  shape-rendering: crispEdges;
+}
+
+.fx-crack__piece path,
+.fx-shard path {
+  fill: none;
+  stroke-linecap: square;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset var(--fx-crack-run) ease-out;
+}
+
+.fx-crack__halo {
+  stroke: rgba(255, 255, 255, 0.8);
+  stroke-width: var(--crack-w);
+}
+
+.fx-crack__core {
+  stroke: #05000d;
+  stroke-width: calc(var(--crack-w) * 0.6);
+}
+
+/* ひびが入るたびに、割れたマス全体が小さく跳ねる (大のほうが強く、白く光る) */
+.fx-crack.fx-crack-hit {
+  animation: fx-crack-hit 0.2s ease-out;
+}
+
+.fx-crack.fx-crack-hit-big {
+  animation: fx-crack-hit-big 0.26s ease-out;
+}
+
+@keyframes fx-crack-hit {
+  0% {
+    transform: scale(0.93);
+    filter: brightness(1.6);
+  }
+
+  45% {
+    transform: translate(1px, -1px) scale(0.98);
+  }
+}
+
+@keyframes fx-crack-hit-big {
+  0% {
+    transform: scale(0.86) rotate(-3deg);
+    filter: brightness(2.4);
+  }
+
+  30% {
+    transform: translate(-3px, 2px) rotate(2deg);
+  }
+
+  60% {
+    transform: translate(2px, -1px);
+  }
+}
+
 /* 砕け散る破片 (マスの複製を多角形で切り抜いたもの)。ひびが入って少し開き → 飛び散って落ちる */
 .fx-shard {
   position: absolute;
@@ -2652,6 +2741,22 @@ button.pix {
   }
 }
 
+/* 1 回だけ反転する (脱落で砕ける瞬間) */
+.fx-invert.fx-invert--once {
+  animation-name: fx-invert-once;
+}
+
+@keyframes fx-invert-once {
+  0% {
+    opacity: 1;
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+
 /* 画面全体の揺れ (盤面の揺れと同じ形。幅と長さは JS が --fx-quake-px / --fx-quake で渡す) */
 .screen.fx-quake {
   animation: fx-quake var(--fx-quake, 0.4s) linear;
@@ -2804,7 +2909,8 @@ button.pix {
   }
 }
 
-/* 選ばなかった悪手のマス: 赤く染まって ✕ が順に現れる (遅延 --crit-d) */
+/* 選ばなかった悪手のマス: 赤く染まって 🚫 (禁止マーク) が順に現れる (遅延 --crit-d)。✕ だと X のマークと紛らわしいので、
+   赤い輪 (::before) と左上から右下への斜線 (::after) で描く (絵文字は端末ごとに見た目が変わるため) */
 #board.fx-crit .cell__face.fx-crit-bad {
   filter: brightness(0.85) saturate(1.2);
   background: rgba(255, 60, 90, 0.4);
@@ -2835,19 +2941,24 @@ button.pix {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 62%;
-  height: max(3px, calc(var(--cell) * 0.09));
   translate: -50% -50%;
-  background: #ff5c6c;
-  box-shadow: 0 0 6px #ff2e50;
 }
 
 .cell__face.fx-crit-bad .cell__badge::before {
-  rotate: 45deg;
+  box-sizing: border-box;
+  width: 64%;
+  height: 64%;
+  border: max(3px, calc(var(--cell) * 0.08)) solid #ff5c6c;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #ff2e50, inset 0 0 4px #ff2e50;
 }
 
 .cell__face.fx-crit-bad .cell__badge::after {
-  rotate: -45deg;
+  width: 52%;
+  height: max(3px, calc(var(--cell) * 0.08));
+  background: #ff5c6c;
+  box-shadow: 0 0 6px #ff2e50;
+  rotate: 45deg;
 }
 
 /* 光の筋: 盤面を斜めに横切る (盤面の外にはみ出さないよう、層の中で切る) */

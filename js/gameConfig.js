@@ -28,9 +28,28 @@ export const FX = Object.freeze({
         screenQuakePx: 12,
         totalMs: 900,     // 着手から脱落の演出が始まるまで。ここまでの間 (叩きつけて縮み終わってから) 白黒。衝撃波は脱落の演出の始まりと少し重なる
     }),
-    // 脱落: 置けないことを見せる (● の周りが赤く震える) → 砕け散る → 脱落色で残る
+    // 脱落: 置けないことを見せる (● の周りが赤く震える) → 最後に置いたマスに ひび (小) → ひび (大) → 全部のマスが砕け散る
+    //       (砕ける瞬間に色が 1 回反転して画面全体が揺れる) → 脱落色で残る
     elimination: Object.freeze({
         stuckMs: 600,      // 周りのマスが震える時間
+        // 最後に置いたマスのひび。割れたビスケットのように、割れ目に沿ってマスが分かれて少しずれる (js/shatter.js の crackPlan)。
+        // 砕けるときは、ずれた破片がさらに細かく割れて飛ぶ
+        crackSmallAtMs: 260, // 震え始めてから ひび (小) が入るまで。割れ目 1 本で 2 つに割れる
+        crackLargeAtMs: 560, // ひび (大)。割れ目が branches 本増える
+        shatterAtMs: 900,    // 砕け散る (盤面にマークが無い人は stuckMs で砕ける)
+        crackRunMs: 140,     // 割れ目が走る・破片がずれる時間
+        crack: Object.freeze({
+            branches: [1, 2],   // ひび (大) で増える割れ目の本数 [最小, 最大]
+            total: [5, 7],      // 砕けるときの破片の数 [最小, 最大] (ひびで分かれた破片をさらに割る)
+            drift: [0.03, 0.065], // 破片がずれる距離 (マスの幅に対する割合) [ひび (小), ひび (大)]
+            tilt: [1.5, 3.5],   // 破片が傾く角度の最大 (度) [ひび (小), ひび (大)]
+            line: [0.11, 0.15], // 割れ目の太さ (マスの幅に対する割合。破片の縁に半分ずつ描く) [ひび (小), ひび (大)]
+            minLinePx: [4, 5],  // 割れ目の太さの最小 (px)
+        }),
+        // 砕ける瞬間: 色の反転 (1 回だけ。同じ手で複数人が脱落しても最初の 1 人だけ) と画面全体の揺れ
+        invertMs: 160,
+        screenQuakeMs: 420,
+        screenQuakePx: 9,
         shatterMs: 700,    // 破片が飛び散って消えるまで
         quakeMs: 320,      // 砕ける瞬間の盤面の揺れ
         quakePx: 6,
@@ -99,7 +118,7 @@ export const FX = Object.freeze({
     // クリティカル (好手と悪手に分かれる局面で、好手を選んだ): 形勢の解析がある 2 人戦だけ。
     // 打つ前の局面の候補手をすべて解析し、勝率の幅が大きく (minSpread)、悪手が多く (minBadShare)、好手が少ない (maxGoodShare) のに、
     // 最善に近い手 (分析の「好手」と同じ判定) を打ったら流す。
-    // 盤面が暗くなって打ったマスだけが光り、選ばなかった悪手のマスに赤い ✕ が並ぶ → 光の筋が走って CRITICAL! が叩きつけられる。
+    // 盤面が暗くなって打ったマスだけが光り、選ばなかった悪手のマスに赤い 🚫 (禁止マーク) が並ぶ → 光の筋が走って CRITICAL! が叩きつけられる。
     // 演出のあいだ CPU は次の手を待ち、人間は打てない
     critical: Object.freeze({
         minSpread: 0.4,     // 最善手と最悪手の勝率の差 (0〜1。0.4 = 40 ポイント) がこれ以上
@@ -110,8 +129,8 @@ export const FX = Object.freeze({
         color: '95, 232, 255', // 文字と光の色 (RGB。分析の「好手」と同じ水色)
         dim: 0.32,          // 暗くした盤面の明るさ (1 = そのまま)
         dimMs: 90,          // 暗くなるまで
-        badStepMs: 28,      // ✕ が 1 つずつ現れる間隔
-        badMaxDelayMs: 220, // ✕ が出揃うまでの上限 (悪手が多いとき)
+        badStepMs: 28,      // 🚫 が 1 つずつ現れる間隔
+        badMaxDelayMs: 220, // 🚫 が出揃うまでの上限 (悪手が多いとき)
         quakeMs: 320,       // 画面全体の揺れ
         quakePx: 6,
         slashDelayMs: 160,  // 開始から光の筋と文字が出るまで
@@ -166,11 +185,13 @@ export const HAPTICS = Object.freeze({
         chance: [40, 110, 70],  // チャンス: ドクン、ドクン (盤面の鼓動に合わせる)
         swingHit: [90],         // 逆転: 色が反転する瞬間 (重い 1 発)
         swingBurst: [30, 40, 60], // 逆転: 形勢バーが伸びきった瞬間
-        shatter: [60],          // 脱落: 砕け散る
+        crack: [18],            // 脱落: ひび (小)
+        crackBig: [35],         // 脱落: ひび (大)
+        shatter: [90, 40, 50],  // 脱落: 砕け散る (色が反転して画面が揺れる。重い 1 発 → 余韻)
         win: [80, 60, 80, 60, 250],
         lose: [200],
     }),
-    iosTap: Object.freeze(['start', 'place', 'finisher', 'finisherTaken', 'shatter', 'gaugeFull', 'swingHit', 'swingBurst', 'critical', 'chance', 'win', 'lose']),
+    iosTap: Object.freeze(['start', 'place', 'finisher', 'finisherTaken', 'crackBig', 'shatter', 'gaugeFull', 'swingHit', 'swingBurst', 'critical', 'chance', 'win', 'lose']),
 });
 
 // ---------- CPU (ai.js) ----------

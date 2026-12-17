@@ -165,3 +165,85 @@ export function shatterPieces(patterns, rand = Math.random) {
     const [name, params] = entries.at(-1);
     return { name, pieces: PATTERNS[name](rand, params) };
 }
+
+// ---------- ひび (脱落した人が最後に置いたマス。ui.js の fxCrack) ----------
+// 割れたビスケットのように、段階ごとに割れ目が増えてマスが分かれる。分かれた破片は少しずつずれる (ずらすのは ui.js)。
+//   段階 1: 中心付近を通る 1 本の割れ目で 2 つに割れる
+//   段階 2: 割れ目が branches 本 ([最小, 最大]) 増える (大きい破片から、既にある割れ目から枝分かれするように)
+//   砕けるとき (shardsFromCrack): 段階 2 の破片をさらに細かく割って飛ばす
+// 返り値 stages[k] = { pieces: 多角形の配列, parents: 1 つ前の段階の何番目の破片から割れたか, lines: 割れ目 }
+//   lines: [{ from: [x, y], to: [x, y], isNew }]。from から to へ走る。isNew: この段階で入った割れ目
+export function crackPlan(rand, { branches }) {
+    // 1 本目: 中心付近の点から両側の端へ走る
+    let first = null;
+    let p = [50, 50];
+    let a = 0;
+    for (let tries = 0; !first && tries < 20; tries++) {
+        p = [50 + jitter(rand, 12), 50 + jitter(rand, 12)];
+        a = rand() * Math.PI;
+        first = splitPolygon(SQUARE, p, a);
+    }
+    if (!first) {
+        p = [50, 50];
+        a = 0;
+        first = splitPolygon(SQUARE, p, a);
+    }
+    const [e1, e2] = sharedPoints(first[0], first[1]);
+    const stage1 = {
+        pieces: first,
+        parents: [0, 0],
+        lines: [{ from: p, to: e1, isNew: true }, { from: p, to: e2, isNew: true }],
+    };
+
+    // 2 本目以降: 大きい破片を、その中心付近を通る線で割る。1 本目の割れ目に近い端から走る
+    const [dx, dy] = [Math.cos(a), Math.sin(a)];
+    const offFirst = ([x, y]) => Math.abs(dx * (y - p[1]) - dy * (x - p[0]));
+    let pieces = first.map((poly, i) => ({ poly, parent: i }));
+    const lines = stage1.lines.map(l => ({ ...l, isNew: false }));
+    const n = between(rand, branches);
+    for (let added = 0, tries = 0; added < n && tries < 40; tries++) {
+        const order = pieces.map((_, i) => i).sort((i, j) => area(pieces[j].poly) - area(pieces[i].poly));
+        const i = order[Math.min(order.length - 1, Math.floor(rand() * 2))];
+        const [g0, g1] = centroid(pieces[i].poly);
+        const halves = splitPolygon(pieces[i].poly, [g0 + jitter(rand, 10), g1 + jitter(rand, 10)], rand() * Math.PI);
+        if (!halves) continue;
+        let [f, t] = sharedPoints(halves[0], halves[1]);
+        if (offFirst(t) < offFirst(f)) [f, t] = [t, f];
+        lines.push({ from: f, to: t, isNew: true });
+        const parent = pieces[i].parent;
+        pieces = [...pieces.slice(0, i), { poly: halves[0], parent }, { poly: halves[1], parent }, ...pieces.slice(i + 1)];
+        added++;
+    }
+    const stage2 = { pieces: pieces.map(x => x.poly), parents: pieces.map(x => x.parent), lines };
+    return { stages: [stage1, stage2] };
+}
+
+// 段階 2 の破片を、さらに細かく割る (全部で total 枚 [最小, 最大] になるまで、大きい破片から)。
+// 返り値: [{ poly, parent: 段階 2 の何番目の破片か }]
+export function shardsFromCrack(rand, pieces, { total }) {
+    const want = between(rand, total);
+    let out = pieces.map((poly, parent) => ({ poly, parent }));
+    for (let tries = 0; out.length < want && tries < 60; tries++) {
+        out.sort((x, y) => area(y.poly) - area(x.poly));
+        const [g0, g1] = centroid(out[0].poly);
+        const halves = splitPolygon(out[0].poly, [g0 + jitter(rand, 10), g1 + jitter(rand, 10)], rand() * Math.PI);
+        if (halves) out = [...halves.map(poly => ({ poly, parent: out[0].parent })), ...out.slice(1)];
+    }
+    return out;
+}
+
+// 2 つに分けた多角形が共有する 2 点 (割れ目の両端)。splitPolygon は同じ点 (同じ配列) を両方に入れる
+function sharedPoints(left, right) {
+    const shared = left.filter(v => right.includes(v));
+    if (shared.length <= 2) return [shared[0], shared[1] ?? shared[0]];
+    // 頂点を通って割れたときは 3 点以上になることがある。いちばん離れた 2 点を両端にする
+    let best = [shared[0], shared[1]];
+    let d = -1;
+    for (const u of shared) {
+        for (const v of shared) {
+            const e = Math.hypot(u[0] - v[0], u[1] - v[1]);
+            if (e > d) { d = e; best = [u, v]; }
+        }
+    }
+    return best;
+}

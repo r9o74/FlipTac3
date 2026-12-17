@@ -192,6 +192,48 @@ test('2人: 自分も相手も詰んだら、着手した人の勝ち (その場
     assert.equal(t.winner, 'X');
 });
 
+test('3人で残り2人: 自分で自分を詰ませたときは、相手の次の手で脱落する (2人戦と同じ)', () => {
+    // Δ は脱落済み。X は (0,1) から角 (0,0) へ置いて自分を詰ませる (2人戦のテストと同じ形)
+    let s = { ...createState(5, 3), eliminated: ['Δ'] };
+    s = set(s, [['X', 0, 1], ['O', 1, 1], ['O', 0, 2], ['O', 1, 0], ['O', 2, 0], ['O', 4, 4]]);
+    s = { ...s, turn: 0 };
+    s = applyMove(s, 0, 0);
+    assert.equal(countValidMoves(s, 'X'), 0);
+    assert.deepEqual(s.lastEvent.eliminated, []);
+    assert.equal(s.status, 'playing');
+    assert.equal(currentMark(s), 'O');
+    s = applyMove(s, 4, 3);
+    assert.equal(s.status, 'finished');
+    assert.equal(s.winner, 'O');
+    assert.deepEqual(s.lastEvent.eliminated, ['X']);
+});
+
+test('3人で3人とも残っているときは、自分を詰ませたらその場で脱落する', () => {
+    let s = createState(5, 3);
+    s = set(s, [['X', 0, 1], ['O', 1, 1], ['O', 0, 2], ['O', 1, 0], ['O', 2, 0], ['O', 4, 4], ['Δ', 4, 0]]);
+    s = applyMove({ ...s, turn: 0 }, 0, 0);
+    assert.deepEqual(s.lastEvent.eliminated, ['X']);
+    assert.equal(s.status, 'playing');
+    assert.equal(currentMark(s), 'O');
+});
+
+test('3人: 1人を詰ませて同時に自分も詰んだら、残り2人なので自分は相手の次の手まで残る', () => {
+    // Δ (4,0) は (3,0)(3,1)(4,1) が埋まり、ジャンプ先 (2,0)(4,2) も埋まっている。X は角 (0,0) に置いて自分も詰む
+    let s = createState(5, 3);
+    s = set(s, [
+        ['X', 0, 1], ['O', 1, 1], ['O', 0, 2], ['O', 1, 0], ['O', 2, 0], ['O', 4, 4],
+        ['Δ', 4, 0], ['O', 3, 0], ['O', 3, 1], ['O', 4, 1], ['O', 4, 2],
+    ]);
+    assert.equal(countValidMoves(s, 'Δ'), 0);
+    s = applyMove({ ...s, turn: 0 }, 0, 0);
+    assert.deepEqual(s.lastEvent.eliminated, ['Δ']);
+    assert.equal(s.status, 'playing');
+    assert.equal(currentMark(s), 'O');
+    s = applyMove(s, 4, 3);
+    assert.equal(s.winner, 'O');
+    assert.deepEqual(s.lastEvent.eliminated, ['X']);
+});
+
 // 旧ルール (2026-12 まで): 手番が回ってきた人に合法手が無ければ脱落させる
 function applyMoveOld(state, r, c) {
     const mark = currentMark(state);
