@@ -1,8 +1,9 @@
 // 設定管理とゲーム進行の制御 (コントローラ)
 
 import { createState, currentMark, isValidMove, getValidMoves, applyMove } from './rules.js';
-import { chooseMove, loadModel, loadLv4, loadMp, analyzePosition } from './ai.js';
-import { requestAnalysis, createReview, isReversal, judgeCritical, judgeChance } from './analysis.js';
+import { chooseMove, loadModel, loadLv4, loadMp, hasMp, analyzePosition, analyzeMpPosition } from './ai.js';
+import { requestAnalysis, createReview, isReversal, judgeCritical, judgeChance, toEval } from './analysis.js';
+import { evenProb, aliveCount } from './winrate.js';
 import { initAnalysisView, openAnalysis, closeAnalysis, requestRender as renderAnalysis } from './analysis-view.js';
 import * as sound from './sound.js';
 import * as haptics from './haptics.js';
@@ -49,7 +50,8 @@ let sessionId = 0;
 let starting = false;
 // { state, seats: { マーク: { cpu, level } }, shownOut: 脱落の演出が済んだマーク (HUD の OUT と盤面の脱落色に使う),
 //   winShown: 勝利の演出で形勢バーが満タンになった (HUD の勝者に WIN! を出す),
-//   movers: 各手を打ったマーク (moves と同じ並び), probs: 局面ごとの勝率 { マーク: 0〜1 } (添字は着手数。2 人戦のみ),
+//   movers: 各手を打ったマーク (moves と同じ並び), probs: 局面ごとの勝率 { マーク: 0〜1 } (添字は着手数),
+//   alive: 局面ごとの、脱落していない人数 (添字は着手数), barProbs: 形勢バーに出す最新の勝率 (終局後は null),
 //   pendingAnalysis: 最新の局面の解析 (結果とクリティカルの判定を処理し終えたら解決する),
 //   swingFx: 流れている逆転・クリティカル・チャンスの演出 (終わったら解決する), criticalPly: 最後にクリティカルを流した着手数,
 //   chance: 流したチャンスの演出 { player: チャンスが来た人, prob: そのときの勝率, ownPlies: その後のその人の手の着手数 (最大 FX.swing.afterChance.moves 個) } (逆転の追加条件に使う),
@@ -111,7 +113,7 @@ function beginGame() {
         state, seats, isCpu, locked: false, finishing: false, shownOut: [], winShown: false,
         humanMark: isCpu ? humanMarks[0] : null, cpuMark: isCpu ? cpuMarks[0] : null, humans: humanMarks.length,
         moves: [], cache: new Map(), result: null, review: null,
-        movers: [], probs: [], pendingAnalysis: null, swingFx: null, criticalPly: null, effectPly: null, chance: null,
+        movers: [], probs: [], alive: [], barProbs: null, pendingAnalysis: null, swingFx: null, criticalPly: null, effectPly: null, chance: null,
     };
 
     ui.buildBoard(settings.size);
@@ -137,8 +139,10 @@ function isCpuTurn() {
 }
 
 // ---------- 形勢 (形勢バーと調整用パネルの形勢グラフ) ----------
-// 2 人対戦の各局面を解析用の Worker で解析し、各マークの推定勝率を形勢バーに表示する。
-// 結果は局面の順に返るので、最新の局面の結果が届くまでは 1 つ前の局面の形勢を表示する。
+// 各局面の各マークの推定勝率を形勢バーに表示する。最新の局面の結果が届くまでは 1 つ前の局面の形勢を表示する。
+//   2 人対戦: 解析用の Worker で αβ 解析する (結果は局面の順に返る)
+//   3 人以上: 多人数のネットの勝率出力を使う (モデルがあるサイズだけ。他のサイズではバーを出さない)
+// 逆転・クリティカル・チャンスの判定は、残り人数の等分を 50% とした勝率 (winrate.js の evenProb) で、人数によらず同じ基準にかける
 
 function stoneCount(state) {
     let n = 0;
@@ -153,40 +157,49 @@ function onPositionChanged(newGame = false, played = null) {
     analyzeCurrent(newGame, played);
 }
 
+// 人数に合わせた解析 (対局分析と共通)
+function analyzeAny(state, opts) {
+    return state.marks.length > 2 ? analyzeMpPosition(state) : analyzePosition(state, opts);
+}
+
+const canAnalyze = state => state.marks.length === 2 || hasMp(state.size);
+
 function analyzeCurrent(newGame, played) {
     const { state } = game;
     game.pendingAnalysis = null;
-    if (state.marks.length !== 2) {
+    if (!canAnalyze(state)) {
         ui.renderAdvantage(state.marks, null);
         return;
     }
-    const [a, b] = state.marks;
     const ply = stoneCount(state);
     if (newGame) {
         game.advantagePly = -1;
-        ui.renderAdvantage(state.marks, { [a]: 0.5, [b]: 0.5 });
+        game.barProbs = Object.fromEntries(state.marks.map(m => [m, 1 / state.marks.length]));
+        showAdvantage(game);
     }
     if (state.status === 'finished') {
         // 終局の形勢 (100%) は、勝敗の演出の中でバーを伸ばして見せる (fx.js の result)。それまでは 1 つ前の形勢のまま
         game.advantagePly = ply;
+        game.barProbs = null;
         return;
     }
     const token = sessionId;
     const current = game;
+    current.alive[ply] = aliveCount(state);
     // 対局分析で使い回せるよう、結果は局面ごとに game.cache に残す
-    game.pendingAnalysis = requestAnalysis(current.cache, state, s => analyzePosition(s, { newGame })).then((result) => {
+    game.pendingAnalysis = requestAnalysis(current.cache, state, s => analyzeAny(s, { newGame })).then((result) => {
         if (token !== sessionId || current !== game) return; // メニュー復帰・リプレイ後の古い結果は捨てる
-        current.lastAnalysis = { ply, result };
-        debugCall('onAnalysis', { gameId: token, ply, result });
-        const p = result.moverWinProb;
-        const other = result.mark === a ? b : a;
-        const probs = { [result.mark]: p, [other]: 1 - p };
+        const probs = toEval(state, result).prob;
+        const found = state.marks.length > 2 ? { probs } : { result }; // 調整用パネルに渡す形
+        current.lastAnalysis = { ply, ...found };
+        debugCall('onAnalysis', { gameId: token, ply, ...found });
         current.probs[ply] = probs; // 結果は局面の順に届くので、1 つ前の局面の勝率はもうある
         if (ply < current.advantagePly) return;
         current.advantagePly = ply;
+        current.barProbs = probs;
         const swing = reversalAt(current, ply, probs);
         if (swing) playSwing(current, swing, probs, ply);
-        else ui.renderAdvantage(state.marks, probs);
+        else showAdvantage(current);
     }).then(async () => {
         if (!played) return;
         await criticalAt(current, ply, played, token);
@@ -196,6 +209,15 @@ function analyzeCurrent(newGame, played) {
         if (token === sessionId) debugCall('onAnalysis', { gameId: token, ply, error: true });
     });
 }
+
+// 脱落が出た手では、砕ける演出で OUT が表示されるまで (afterMove の onOut)、バーを 1 つ前のままにする
+function showAdvantage(g) {
+    if (!g.barProbs || g.state.eliminated.some(m => !g.shownOut.includes(m))) return;
+    ui.renderAdvantage(g.state.marks, g.barProbs);
+}
+
+// 直前の手で誰かが脱落したか (脱落の演出があるので、逆転などの演出は出さない)
+const eliminatedNow = g => g.state.lastEvent.eliminated.length > 0;
 
 // 演出の対象の手か。人間が打った手 (プレイヤーが全員 CPU の観戦なら CPU の手も)
 function showsFxFor(g, mover) {
@@ -208,15 +230,16 @@ function showsFxFor(g, mover) {
 function reversalAt(g, ply, probs) {
     const mover = g.movers[ply - 1];
     if (!showsFxFor(g, mover)) return null;
-    if (g.state.status !== 'playing' || stoneCount(g.state) !== ply) return null;
+    if (g.state.status !== 'playing' || stoneCount(g.state) !== ply || eliminatedNow(g)) return null;
     const before = g.probs[ply - 1]?.[mover];
     const after = probs[mover];
     const move = g.moves[ply - 1];
-    if (isReversal(before, after, FX.swing)) return { mover, move, gain: after - before };
+    const players = g.alive[ply - 1];
+    if (isReversal(before, after, FX.swing, players)) return { mover, move, gain: after - before };
     // チャンスの演出の後、自分の手が FX.swing.afterChance.moves 手以内に勝率 reachAtLeast に届いたとき (1 回のチャンスにつき 1 回)。
     // 上がり幅は、チャンスのときの勝率から数える
     const c = g.chance;
-    if (c && c.player === mover && c.ownPlies.includes(ply) && after >= FX.swing.afterChance.reachAtLeast) {
+    if (c && c.player === mover && c.ownPlies.includes(ply) && evenProb(after, players) >= FX.swing.afterChance.reachAtLeast) {
         g.chance = null;
         return { mover, move, gain: after - c.prob };
     }
@@ -230,9 +253,9 @@ function reversalAt(g, ply, probs) {
 async function criticalAt(g, ply, played, token) {
     const mover = g.movers[ply - 1];
     const stale = () => token !== sessionId || g !== game || stoneCount(g.state) !== ply || g.swingFx || g.effectPly === ply;
-    if (!showsFxFor(g, mover) || g.state.status !== 'playing' || stale()) return;
+    if (!showsFxFor(g, mover) || g.state.status !== 'playing' || eliminatedNow(g) || stale()) return;
     if (g.criticalPly !== null && ply - g.criticalPly < FX.critical.cooldownPlies) return;
-    const verdict = await judgeCritical({ cache: g.cache, before: played.before, move: played.move, analyze: s => analyzePosition(s), opts: FX.critical });
+    const verdict = await judgeCritical({ cache: g.cache, before: played.before, move: played.move, analyze: s => analyzeAny(s), opts: FX.critical });
     if (!verdict || stale()) return;
     g.criticalPly = ply;
     playCritical(g, { move: played.move, bad: verdict.cells }, ply);
@@ -243,7 +266,7 @@ async function criticalAt(g, ply, played, token) {
 //   ① 相手の手が悪手で、その手でプレイヤーの勝率が逆転の条件を満たした  ② プレイヤーの選択肢に、逆転の条件を満たす手がある
 // 終局の局面・この手で逆転やクリティカルを流したとき・解析を待つあいだにプレイヤーが打ったときは流さない
 async function chanceAt(g, ply, played, token) {
-    if (g.state.status !== 'playing') return;
+    if (g.state.status !== 'playing' || eliminatedNow(g)) return;
     const player = currentMark(g.state);
     const stale = () => token !== sessionId || g !== game || stoneCount(g.state) !== ply || g.swingFx || g.effectPly === ply;
     if (player === g.movers[ply - 1] || !showsFxFor(g, player) || stale()) return;
@@ -251,7 +274,7 @@ async function chanceAt(g, ply, played, token) {
     const probAfter = g.probs[ply]?.[player];
     const verdict = await judgeChance({
         cache: g.cache, before: played.before, move: played.move, state: g.state, probBefore, probAfter,
-        analyze: s => analyzePosition(s), opts: FX.swing,
+        analyze: s => analyzeAny(s), opts: FX.swing,
     });
     if (!verdict || stale()) return;
     g.chance = { player, prob: probAfter, ownPlies: [] };
@@ -298,6 +321,9 @@ function notifyDebug(newGame = false) {
     debugCall('onPosition', {
         gameId: sessionId, newGame, state: game.state,
         isCpu: game.isCpu, humanMark: game.humanMark, cpuMark: game.cpuMark,
+        // 以下は 3 人以上の形勢グラフ用
+        names: labels(), cpuMarks: game.state.marks.filter(m => game.seats[m].cpu), lastMove: game.moves.at(-1) ?? null,
+        analyzable: hasMp(game.state.size),
     });
 }
 
@@ -367,6 +393,7 @@ async function afterMove(mover, move) {
         onOut: (mark) => {
             game.shownOut = [...game.shownOut, mark];
             render();
+            showAdvantage(current);
             ui.showToast(`${mark} OUT!`, mark);
         },
     });
@@ -438,7 +465,7 @@ async function runCpuTurn() {
 
 // 盤面中央の勝敗の文字の下に、副題とボタン (REPLAY / MENU / ANALYZE) を出す
 function showResultActions() {
-    ui.showResultActions({ canAnalyze: game.state.marks.length === 2, subtitle: game.result.sub });
+    ui.showResultActions({ canAnalyze: canAnalyze(game.state), subtitle: game.result.sub });
 }
 
 // 結果ダイアログの副題: 対戦した CPU のレベル (2 種類まで。それ以上は人数だけ)
@@ -451,23 +478,31 @@ function cpuSummary() {
 // ---------- 対局分析 ----------
 
 function startAnalysis() {
-    if (!game || game.state.status !== 'finished' || game.state.marks.length !== 2) return;
+    if (!game || game.state.status !== 'finished' || !canAnalyze(game.state)) return;
     if (!game.review) {
         game.review = createReview({
             size: game.state.size,
             moves: game.moves,
-            analyze: s => analyzePosition(s),
+            players: game.state.marks.length,
+            analyze: s => analyzeAny(s),
             cache: game.cache,
             randomFirstMarks: game.state.marks.filter(m => game.seats[m].cpu),
             onUpdate: renderAnalysis,
         });
     }
+    // 3 人以上で人間が 1 人なら、その人を「あなた」と呼び、グラフや情報欄の勝率もその人のものを出す。
+    // CPU はレベルを添えない (2 人戦の分析と同じ。サマリーの表の名前の列が狭い)
+    const multi = game.state.marks.length > 2;
+    const solo = multi && game.humans === 1 ? game.state.marks.find(m => !game.seats[m].cpu) : null;
     const names = {};
     for (const [m, label] of Object.entries(labels())) {
-        names[m] = !game.isCpu ? label : m === game.humanMark ? 'あなた' : 'CPU';
+        names[m] = m === solo ? 'あなた'
+            : multi && game.seats[m].cpu ? 'CPU'
+                : !game.isCpu ? label : m === game.humanMark ? 'あなた' : 'CPU';
     }
     ui.showScreen('analysis');
-    openAnalysis(game.review, { names, view: game.isCpu ? game.humanMark : game.state.marks[0] });
+    const view = game.isCpu ? game.humanMark : solo ?? game.state.marks[0];
+    openAnalysis(game.review, { names, view });
 }
 
 function leaveAnalysis() {
@@ -535,39 +570,41 @@ initAnalysisView({
 updateMenu();
 ui.showScreen('menu');
 
-// 調整用パネルの「逆転の演出を試す」: 2 人戦の対局中に、直前の手を打った人 (まだ誰も打っていなければ先手) の逆転として流す。
-// 勝率は仮の値 (打った人 85%)。終わったら形勢バーを本当の値に戻す
+const canTestFx = () => !!game && canAnalyze(game.state) && game.state.status === 'playing' && !game.swingFx;
+
+// 調整用パネルの「逆転の演出を試す」: 対局中に、直前の手を打った人 (まだ誰も打っていなければ先手) の逆転として流す。
+// 勝率は仮の値 (打った人 85%、残りは他の人で等分)。終わったら形勢バーを本当の値に戻す
 function testSwing() {
-    if (!game || game.state.marks.length !== 2 || game.state.status !== 'playing' || game.swingFx) return;
+    if (!canTestFx()) return;
     const g = game;
-    const marks = g.state.marks;
+    const { marks, eliminated } = g.state;
     const mover = g.movers.at(-1) ?? marks[0];
-    const other = marks.find(m => m !== mover);
+    const others = marks.filter(m => m !== mover && !eliminated.includes(m));
     const before = g.probs[stoneCount(g.state)]?.[mover] ?? 0.35;
-    const probs = { [mover]: 0.85, [other]: 0.15 };
+    const probs = Object.fromEntries(marks.map(m => [m, m === mover ? 0.85 : others.includes(m) ? 0.15 / others.length : 0]));
     playSwing(g, { mover, move: g.moves.at(-1) ?? null, gain: Math.max(0, 0.85 - Math.min(before, 0.45)) }, probs).then(() => {
         const real = g.probs[stoneCount(g.state)];
         if (g === game && real) ui.renderAdvantage(marks, real);
     });
 }
 
-// 調整用パネルの「クリティカルの演出を試す」: 2 人戦の対局中に、直前の手を打った人のクリティカルとして流す。
+// 調整用パネルの「クリティカルの演出を試す」: 対局中に、直前の手を打った人のクリティカルとして流す。
 // 悪手のマスは、今の手番の人が置けるマスから最大 5 つ (仮)
 function testCritical() {
-    if (!game || game.state.marks.length !== 2 || game.state.status !== 'playing' || game.swingFx) return;
+    if (!canTestFx()) return;
     const g = game;
     const bad = getValidMoves(g.state, currentMark(g.state)).slice(0, 5);
     playCritical(g, { move: g.moves.at(-1) ?? null, bad });
 }
 
-// 調整用パネルの「チャンスの演出を試す」: 2 人戦の対局中に、今の手番の人のチャンスとして流す。
+// 調整用パネルの「チャンスの演出を試す」: 対局中に、今の手番の人のチャンスとして流す。
 // 直前の手があればパターン ① (相手の悪手。上がり幅は仮の 30 ポイント)、無ければ ②
 function testChance() {
-    if (!game || game.state.marks.length !== 2 || game.state.status !== 'playing' || game.swingFx) return;
+    if (!canTestFx()) return;
     const g = game;
     const player = currentMark(g.state);
     const oppMove = g.moves.at(-1) ?? null;
-    const probs = g.probs[stoneCount(g.state)] ?? Object.fromEntries(g.state.marks.map(m => [m, 0.5]));
+    const probs = g.probs[stoneCount(g.state)] ?? Object.fromEntries(g.state.marks.map(m => [m, 1 / g.state.marks.length]));
     playChance(g, { player, oppMove, blunder: !!oppMove, gain: 0.3, probs });
 }
 

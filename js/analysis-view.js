@@ -1,15 +1,17 @@
 // 分析画面 (#analysis-screen) の描画と操作。分析の中身は js/analysis.js の createReview。仕様: 分析機能_要件定義.md
 // ステップ k (0〜n-1) は「k+1 手目を選ぶ局面」。盤面は k 手目を打った後の局面で、手番側の候補手に評価を重ねる。
 // ステップ n は終局の局面。
+// 3 人以上の対局では、グラフは全員の積み上げ面で、手の分類などは残り人数の等分を 50% とした値で判定する (js/analysis.js)。
 
-import { chartSvg, plyFromClientX, markColor } from './winrate-chart.js';
-import { ANALYSIS_BUDGET } from './winrate.js';
+import { chartSvg, stackedChartSvg, plyFromClientX, markColor } from './winrate-chart.js';
+import { ANALYSIS_BUDGET, evenProb } from './winrate.js';
 import { ANALYSIS } from './gameConfig.js';
 
 const $ = (id) => document.getElementById(id);
 
 const MARK_CLASS = { 'X': 'mark-X', 'O': 'mark-O', 'Δ': 'mark-delta', '#': 'mark-hash', '&': 'mark-amp' };
 const CHART = { height: 120, left: 40 };
+const MULTI_CHART_HEIGHT = 156; // 3 人以上の積み上げ面グラフ
 const VIEW = ANALYSIS.view; // 表示の定数 (gameConfig.js)
 const GRADE_INFO = ANALYSIS.grades; // 分類の表示名と色 (gameConfig.js)
 const SUMMARY_COLUMNS = Object.keys(GRADE_INFO).filter(g => GRADE_INFO[g].counted);
@@ -24,6 +26,12 @@ const GRADE_NOTES = {
     forced: '打てる手が 1 つだけでした (内訳に数えません)',
     lost: 'どの手を打っても読み切りで負けでした (内訳に数えません)',
     random: 'CPU の初手は仕様でランダムです (内訳に数えません)',
+};
+// 3 人以上は換算した値で判定するので、表示の勝率の差をポイントで言わない
+const MULTI_GRADE_NOTES = {
+    ...GRADE_NOTES,
+    great: '手の選び方で形勢が大きく変わる局面で、最善 (またはほぼ最善) を選びました',
+    flat: 'どの手を選んでも勝率がほとんど変わらない局面です',
 };
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -49,10 +57,10 @@ function hslToRgb(h, s, l) {
     return [f(0), f(8), f(4)].map(v => Math.round(v * 255));
 }
 
-// 候補手の色: 最善に近いほど緑、最悪に近いほど赤。選択肢の幅が小さいほど灰色に近づける
-function evalRgb(prob, best, worst) {
-    const spread = best - worst;
-    const t = spread > 0 ? (prob - worst) / spread : 1;
+// 候補手の色: 最善に近いほど緑、最悪に近いほど赤。選択肢の幅が小さいほど灰色に近づける。players: 選ぶ局面の残り人数
+function evalRgb(prob, best, worst, players) {
+    const t = best > worst ? (prob - worst) / (best - worst) : 1;
+    const spread = evenProb(best, players) - evenProb(worst, players);
     const k = Math.min(1, (spread * 100) / VIEW.colorFullSpread);
     return hslToRgb(120 * t, 0.85 * k, 0.6).join(',');
 }
@@ -67,7 +75,9 @@ export function initAnalysisView(h) {
         board: $('an-board'), legendPlayed: $('an-legend-played'), move: $('an-move'), summary: $('an-summary'), turning: $('an-turning'),
         first: $('an-first'), prev: $('an-prev'), next: $('an-next'), last: $('an-last'),
     });
+    el.note = el.screen.querySelector('.an-note');
     $('an-budget').textContent = ANALYSIS_BUDGET.toLocaleString('en-US');
+    el.noteHtml = el.note.innerHTML; // 2 人対局の注記 (index.html)
     $('analysis-back').addEventListener('click', () => handlers.onBack());
     const nav = (btn, to) => btn.addEventListener('click', () => { handlers.onPress(); go(to()); });
     nav(el.first, () => 0);
@@ -106,6 +116,13 @@ export function openAnalysis(r, opts) {
         view = opts.view;
         current = 0;
         buildBoard(r.size);
+        if (multi()) {
+            el.note.textContent = '勝率は、多人数用ネットの出力を人間の代わりのボット同士の対局で較正した推定値です (人間の対局では未検証)。'
+                + '最善手も推定です。手の分類・色・ターニングポイントは、残り人数の等分を 50% とした値で判定するため、'
+                + '表示の勝率の差 (損失・幅) とは大きさが違います。マスの位置は (行,列) で表します。';
+        } else {
+            el.note.innerHTML = el.noteHtml;
+        }
     }
     review.setFocus(current);
     review.start();
@@ -125,6 +142,8 @@ export function requestRender() {
         if (review && !el.screen.hidden) render();
     });
 }
+
+const multi = () => review.marks.length > 2;
 
 function go(k) {
     if (!review) return;
@@ -188,7 +207,7 @@ function renderBoard(state, st) {
             if (c.prob === null) {
                 klass += ' is-pending';
             } else {
-                ev = evalRgb(c.prob, best, worst);
+                ev = evalRgb(c.prob, best, worst, st.players);
                 if (numbers) text = String(Math.round(c.prob * 100));
                 if (c.prob === best && st.complete) klass += ' is-best';
             }
@@ -244,6 +263,10 @@ const pointOfStep = k => Math.min(k + 1, review.n);
 const stepOfPoint = j => Math.max(0, j - 1);
 
 function renderChart(turning) {
+    if (multi()) {
+        renderStackedChart(turning);
+        return;
+    }
     const points = [];
     for (let ply = 0; ply <= review.n; ply++) {
         const ev = review.evalOf(review.states[ply]);
@@ -266,13 +289,44 @@ function renderChart(turning) {
 
 const other = m => review.marks.find(x => x !== m);
 
+// 3 人以上: 全員の勝率の積み上げ面。四角は打った人の色、輪はターニングポイント
+function renderStackedChart(turning) {
+    const points = [];
+    const outs = [];
+    const rings = [];
+    for (let ply = 0; ply <= review.n; ply++) {
+        const state = review.states[ply];
+        if (ply > 0) {
+            const before = review.states[ply - 1].eliminated;
+            outs.push(...state.eliminated.filter(m => !before.includes(m)).map(mark => ({ ply, mark })));
+        }
+        const st = ply > 0 ? review.step(ply - 1) : null;
+        if (st && turning.has(st.ply)) rings.push({ ply, color: VIEW.turningColor });
+        const ev = review.evalOf(state);
+        if (!ev) continue;
+        points.push({
+            ply, probs: ev.prob, movedBy: st?.mover,
+            title: (st ? `${ply} 手目 ${names[st.mover]} ${coord(review.moves[ply - 1])} を打った後` : '開始局面')
+                + '\n' + review.marks.map(m => `${m} ${state.eliminated.includes(m) ? 'OUT' : pct(ev.prob[m])}`).join(' / '),
+        });
+    }
+    const legend = m => `<span style="color:${markColor(m)};white-space:nowrap">■ ${esc(m)} ${esc(names[m])}</span>`;
+    el.chart.innerHTML = stackedChartSvg({
+        marks: review.marks, points, outs, rings, maxPly: review.n, cursor: pointOfStep(current),
+        height: MULTI_CHART_HEIGHT, left: CHART.left, ariaLabel: '全員の勝率の推移',
+    }) + `<div class="an-chart__legend">${review.marks.map(legend).join('')}`
+        + `<span>下の四角 = 打った人</span><span style="color:${VIEW.turningColor}">◯ ターニングポイント</span><span>× 脱落</span></div>`;
+}
+
 function renderInfo(state, st) {
     const ev = review.evalOf(state);
     // 手の選択のステップでは「選ぶ前 → 選んだ後」(選んだ後がグラフの縦線の点)
     const after = st ? review.evalOf(review.states[st.ply + 1]) : null;
     let rate = '解析中…';
     if (ev && (!st || after)) {
-        rate = `${esc(names[view])}の勝率 ` + (st ? `${pct(ev.prob[view])} → <b>${pct(after.prob[view])}</b>` : `<b>${pct(ev.prob[view])}</b>`);
+        // 脱落した後は OUT
+        const show = (e, s) => (s.eliminated.includes(view) ? 'OUT' : pct(e.prob[view]));
+        rate = `${esc(names[view])}の勝率 ` + (st ? `${show(ev, state)} → <b>${show(after, review.states[st.ply + 1])}</b>` : `<b>${show(ev, state)}</b>`);
     }
     let left;
     if (st) {
@@ -303,10 +357,10 @@ function renderMove(st) {
     }
     lines.push(`<div>選んだ手 ${coord(played.move)} ${playedProb}${bestText}</div>`);
     if (ch && st.cands.length > 1) {
-        lines.push(`<div class="an-sub">損失 ${pts(ch.loss)} ポイント · 選択肢の幅 ${pts(ch.spread)} ポイント (${st.cands.length} 手)</div>`);
+        lines.push(`<div class="an-sub">損失 ${pts(ch.shownLoss)} ポイント · 選択肢の幅 ${pts(ch.shownSpread)} ポイント (${st.cands.length} 手)</div>`);
     }
     if (ch) {
-        const note = GRADE_NOTES[ch.grade];
+        const note = (multi() ? MULTI_GRADE_NOTES : GRADE_NOTES)[ch.grade];
         if (note) lines.push(`<div class="an-sub">${note}</div>`);
     }
 
@@ -317,7 +371,7 @@ function renderMove(st) {
         const tags = [];
         if (ch && ch.bestIndices.includes(c.i)) tags.push('<span class="an-tag an-tag--best">最善</span>');
         if (c.i === st.playedIndex) tags.push(`<span class="an-tag an-tag--played ${MARK_CLASS[st.mover]}">選んだ手</span>`);
-        const bar = c.prob !== null ? `<span class="an-cands__bar" style="width:${(c.prob * 100).toFixed(1)}%;background:rgb(${evalRgb(c.prob, ch ? ch.best : c.prob, ch ? ch.worst : c.prob)})"></span>` : '';
+        const bar = c.prob !== null ? `<span class="an-cands__bar" style="width:${(c.prob * 100).toFixed(1)}%;background:rgb(${evalRgb(c.prob, ch ? ch.best : c.prob, ch ? ch.worst : c.prob, st.players)})"></span>` : '';
         return `<li><span class="an-cands__move">${coord(c.move)}</span><span class="an-cands__track">${bar}</span>`
             + `<span class="an-cands__prob">${c.prob !== null ? pct(c.prob) : c.failed ? '?' : '…'}</span>`
             + `<span class="an-cands__tags">${esc(solvedText(c, st.mover))}${tags.join('')}</span></li>`;
@@ -333,7 +387,7 @@ function renderSummary(sum) {
         el.summary.innerHTML = '<div class="an-sub">全体の解析が終わると表示します</div>';
         return;
     }
-    const order = [view, other(view)];
+    const order = [view, ...review.marks.filter(m => m !== view)];
     const head = '<tr><th></th>' + SUMMARY_COLUMNS.map(g => `<th style="color:${GRADE_INFO[g].color}">${GRADE_INFO[g].label}</th>`).join('') + '</tr>';
     const rows = order.map((m) => {
         const c = sum.counts[m];
@@ -347,7 +401,8 @@ function renderSummary(sum) {
         if (c.forced) parts.push(`一択 ${c.forced}`);
         if (c.lost) parts.push(`負け確定 ${c.lost}`);
         if (c.random) parts.push(`ランダム ${c.random}`);
-        return parts.length ? [`<div class="an-sub">${esc(names[m])}: ${parts.join(' · ')}</div>`] : [];
+        const name = multi() ? who(m) : esc(names[m]); // 3 人以上は CPU が複数いるので、マークを添える
+        return parts.length ? [`<div class="an-sub">${name}: ${parts.join(' · ')}</div>`] : [];
     });
     el.summary.innerHTML = `<table class="an-table">${head}${rows.join('')}</table>${notes.join('')}`;
 }
@@ -365,13 +420,14 @@ function renderTurning(sum) {
         const st = review.step(k);
         const ch = st.choice;
         const sorted = st.cands.map((c, i) => ({ ...c, i })).sort((a, b) => b.prob - a.prob);
-        const good = sorted.filter(c => c.prob >= ch.best - ANALYSIS.turning.nearBest / 100).slice(0, 3);
+        const near = evenProb(ch.best, st.players) - ANALYSIS.turning.nearBest / 100;
+        const good = sorted.filter(c => evenProb(c.prob, st.players) >= near).slice(0, 3);
         const restCount = st.cands.length - good.length;
         const restMax = sorted[good.length]?.prob;
         const played = st.cands[st.playedIndex];
         return `<button type="button" class="an-tp${k === current ? ' is-current' : ''}" data-ply="${k}">`
             + `<span class="an-tp__head"><span>${k + 1} 手目 ${who(st.mover)}</span>${gradeTag(ch.grade)}</span>`
-            + `<span class="an-sub">転機指数 ${sum.turningInfo[k].index.toFixed(0)} · 幅 ${pts(ch.spread)} · 勝率の変動 ${pts(sum.turningInfo[k].swing)} ポイント (選択肢 ${st.cands.length} 手)</span>`
+            + `<span class="an-sub">転機指数 ${sum.turningInfo[k].index.toFixed(0)} · 幅 ${pts(ch.shownSpread)} · 勝率の変動 ${pts(sum.turningInfo[k].swing)} ポイント (選択肢 ${st.cands.length} 手)</span>`
             + `<span>有力な手 ${good.map(c => `${coord(c.move)} ${pct(c.prob)}`).join('、')}</span>`
             + (restCount > 0 ? `<span class="an-sub">ほか ${restCount} 手は ${pct(restMax)} 以下</span>` : '')
             + `<span>選んだ手 ${coord(played.move)} ${pct(played.prob)}</span>`

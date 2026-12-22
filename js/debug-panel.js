@@ -1,5 +1,5 @@
 // 調整用パネル (URL に ?debug を付けたときだけ main.js が読み込む)
-// - 形勢グラフ: 対局中の各局面の、人間から見た勝率の推定 (js/winrate-graph.js)
+// - 形勢グラフ: 対局中の各局面の推定勝率 (js/winrate-graph.js。2 人戦は 1 人から見た折れ線、3 人以上は全員の積み上げ面)
 // - LV4_OPTIONS (手の選び方・探索回数・温度・ランダム手の確率) をその場で変える。値は localStorage に保存する。
 // - NEW AI と Lv4 が手を選ぶたびに、候補手ごとの方策 P・訪問回数 N・評価値 Q・選択確率と、完全読みの勝敗を表示する。
 
@@ -96,11 +96,11 @@ function build() {
         <div class="dbg__graph"></div>
         <h3>演出</h3>
         <div class="dbg__row"><button type="button" class="dbg__swing">逆転の演出を試す</button></div>
-        <div class="dbg__hint">2 人戦の対局中に押す。直前の手を打った人の逆転として流す (勝率は仮の値)。</div>
+        <div class="dbg__hint">対局中に押す。直前の手を打った人の逆転として流す (勝率は仮の値)。</div>
         <div class="dbg__row"><button type="button" class="dbg__critical">クリティカルの演出を試す</button></div>
-        <div class="dbg__hint">2 人戦の対局中に押す。直前の手を打った人のクリティカルとして流す (🚫 は今置けるマスから最大 5 つ)。</div>
+        <div class="dbg__hint">対局中に押す。直前の手を打った人のクリティカルとして流す (🚫 は今置けるマスから最大 5 つ)。</div>
         <div class="dbg__row"><button type="button" class="dbg__chance">チャンスの演出を試す</button></div>
-        <div class="dbg__hint">2 人戦の対局中に押す。今の手番の人のチャンスとして流す (直前の手があれば相手の悪手、+30% は仮の値)。</div>
+        <div class="dbg__hint">対局中に押す。今の手番の人のチャンスとして流す (直前の手があれば相手の悪手、+30% は仮の値)。</div>
         <h3>NEW AI の手の選び方 (Lv4 には効かない)</h3>
         <fieldset class="dbg__modes">
           ${SELECT_MODES.map(m => `<label><input type="radio" name="dbg-mode" value="${m}">${MODE_LABELS[m]}</label>`).join('')}

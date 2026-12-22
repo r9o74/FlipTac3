@@ -238,10 +238,17 @@ export const MENU = Object.freeze({
 
 // ---------- 形勢バー (ui.js) ----------
 // マークの区間の明るさ: 勝率が low 以下で最も暗く (マーク色 × dim)、high 以上でマーク色そのもの。間は線形
+// low と high は 2 人戦の勝率。3 人以上が残っている局面では、等分 (1/n) が 0.5 になるように換算してから比べる (ui.js)
 export const ADVANTAGE_BAR = Object.freeze({
     low: 0.2,
     high: 0.8,
     dim: 0.3,
+});
+
+// ---------- 勝率の仕上げ (winrate.js。形勢バー・形勢グラフ・分析。2 人用と多人数用で共通) ----------
+export const WIN_PROB = Object.freeze({
+    max: 0.95,          // 決着までの 1 人の勝率の上限。残り n 人の下限は (1 - max) / (n - 1) (2 人なら 5%)。脱落した人は 0
+    confinedRatio: 2,   // 2 人用: 分断されて、広い側の行けるマスがこの倍以上なら、狭い側を下限にする
 });
 
 // ---------- 対局分析 (analysis.js / analysis-view.js) ----------

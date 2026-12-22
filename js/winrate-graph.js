@@ -1,8 +1,9 @@
 // 形勢グラフ (調整用パネル用): 対局中の各局面について、人間から見た勝率を推定して折れ線で表示する。
 // 勝率は ai.js の analyzePosition (αβ の解析 → js/winrate.js で確率に変換) による推定値。解析は main.js が行い onAnalysis で渡す。
-// 対人戦 (2 人) では X (P1) から見た勝率。3 人以上は対象外。グラフの描画は js/winrate-chart.js。
+// 対人戦 (2 人) では X (P1) から見た勝率。3 人以上は積み上げ面グラフ (js/winrate-graph-mp.js)。グラフの描画は js/winrate-chart.js。
 
 import { chartSvg, markColor } from './winrate-chart.js';
+import { createMpGraph } from './winrate-graph-mp.js';
 import { DEBUG_GRAPH } from './gameConfig.js';
 
 const DROP_ALERT = DEBUG_GRAPH.dropAlert; // 打った側の勝率がこれ以上下がった手を「大きく下がった手」として示す (gameConfig.js)
@@ -44,14 +45,13 @@ export function createWinrateGraph(container) {
     // points[ply]: { ply, prob (view から見た勝率), mover (この局面の手番), movedBy, move [r,c], solved,
     //                solvedFor (読み切りで勝つ側のマーク), depth, value, ms, final, pending }
     let g = null;
+    const multi = createMpGraph(el); // 3 人以上の対局の表示 (g は null のまま)
 
-    function onPosition({ gameId, newGame, state, isCpu, humanMark, cpuMark }) {
+    function onPosition(position) {
+        const { gameId, newGame, state, isCpu, humanMark, cpuMark } = position;
         if (state.marks.length !== 2) {
             g = null;
-            el.now.textContent = '3 人以上の対戦は形勢グラフの対象外です';
-            el.chart.innerHTML = '';
-            el.drops.innerHTML = '';
-            el.note.textContent = '';
+            multi.onPosition(position);
             return;
         }
         if (!g || g.gameId !== gameId || newGame) {
@@ -86,8 +86,13 @@ export function createWinrateGraph(container) {
 
     // main.js が解析した結果を受け取る。a: ai.js の analyzePosition の戻り値 (局面 ply の手番 a.mark から見た値)。
     // error: 解析に失敗した
-    function onAnalysis({ gameId, ply, result: a, error }) {
-        if (!g || g.gameId !== gameId) return;
+    function onAnalysis(analysis) {
+        const { gameId, ply, result: a, error } = analysis;
+        if (!g) {
+            multi.onAnalysis(analysis);
+            return;
+        }
+        if (g.gameId !== gameId) return;
         const point = g.points[ply];
         if (!point || point.final) return;
         if (error) {

@@ -72,3 +72,73 @@ export function plyFromClientX(svg, clientX, maxPly, { height = 140, left = 28 }
     const ply = geometry(height, maxPly, left).plyAt(vx);
     return Math.max(0, Math.min(maxPly, ply));
 }
+
+const OUT_LABEL_W = 16; // 脱落の文字 (マーク×) の間隔
+
+// 3 人以上用の積み上げ面グラフ (調整パネルと分析画面で共用)。各手数の縦の幅が勝率の内訳 (合計 100%)。上から marks の順 (形勢バーの左から右と同じ)。
+// points: [{ ply, probs: { マーク: 勝率 }, movedBy, drop (打った人の勝率が大きく下がった手), title }] (解析できた局面のみ。ply の昇順)
+// outs: [{ ply, mark }] (脱落した手数。縦線と「マーク×」を描く)。maxPly: 横軸の右端の手数 (10 未満なら 10)
+// cursor: 縦線を引く手数 (null なら無し)。rings: [{ ply, color }] (打った人の色の四角を輪で囲む)
+export function stackedChartSvg({ marks, points, outs = [], maxPly, height = 160, left = 28, cursor = null, rings = [], ariaLabel = '形勢グラフ' }) {
+    const top = 14;
+    const ph = height - top - 24; // 下は、打った人の色の帯と手数の目盛り
+    const maxX = Math.max(10, maxPly);
+    const x = ply => left + (ply / maxX) * (CHART_W - left - M.r);
+    const y = share => top + (1 - share) * ph;
+    const at = (px, share) => `${px.toFixed(1)},${y(share).toFixed(1)}`;
+    const parts = [];
+
+    // 1 局面だけのときは面の幅が 0 になるので、少し幅を持たせる
+    const xs = points.length === 1 ? [x(points[0].ply) - 1.5, x(points[0].ply) + 1.5] : points.map(p => x(p.ply));
+    const cols = points.length === 1 ? [points[0], points[0]] : points;
+    let above = cols.map(() => 0); // 上の席までの合計
+    if (points.length) {
+        for (const mark of marks) {
+            const below = cols.map((p, i) => above[i] + p.probs[mark]);
+            const upper = above.map((s, i) => at(xs[i], 1 - s));
+            const lower = below.map((s, i) => at(xs[i], 1 - s)).reverse();
+            parts.push(`<path data-mark="${esc(mark)}" d="M${upper.join('L')}L${lower.join('L')}Z"`
+                + ` style="fill:${markColor(mark)};fill-opacity:0.62" stroke="#0c0c16" stroke-width="0.8"/>`);
+            above = below;
+        }
+    }
+    for (const v of [0, 0.25, 0.5, 0.75, 1]) {
+        parts.push(`<line x1="${left}" x2="${CHART_W - M.r}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,0.16)"/>`);
+        parts.push(`<text class="wrc__axis" x="${left - 4}" y="${y(v) + 3}" text-anchor="end">${v * 100}%</text>`);
+    }
+    const step = maxX <= 20 ? 5 : maxX <= 60 ? 10 : 20;
+    for (let t = 0; t <= maxX; t += step) {
+        parts.push(`<text class="wrc__axis" x="${x(t)}" y="${height - 3}" text-anchor="middle">${t}</text>`);
+    }
+
+    if (cursor !== null) {
+        parts.push(`<line class="wrc__cursor" x1="${x(cursor)}" x2="${x(cursor)}" y1="${top}" y2="${y(0)}" stroke="#fff" stroke-width="1.6"/>`);
+    }
+    for (const { ply, color } of rings) {
+        parts.push(`<circle cx="${x(ply).toFixed(1)}" cy="${y(0) + 5.5}" r="5.5" fill="none" style="stroke:${color}" stroke-width="1.5"/>`);
+    }
+    for (const ply of new Set(outs.map(o => o.ply))) {
+        parts.push(`<line x1="${x(ply)}" x2="${x(ply)}" y1="${top}" y2="${y(0)}" stroke="rgba(255,255,255,0.8)" stroke-dasharray="3 3"/>`);
+    }
+    // 「マーク×」は縦線の上に置き、重なるときは間を空ける (左から右へ押し出した後、右端からはみ出す分を左へ戻す)
+    const labels = outs.map(o => ({ ...o, at: x(o.ply) })).sort((a, b) => a.ply - b.ply);
+    for (let i = 1; i < labels.length; i++) labels[i].at = Math.max(labels[i].at, labels[i - 1].at + OUT_LABEL_W);
+    for (let i = labels.length - 1; i >= 0; i--) {
+        labels[i].at = Math.min(labels[i].at, i === labels.length - 1 ? CHART_W - 9 : labels[i + 1].at - OUT_LABEL_W);
+    }
+    for (const { mark, at: px } of labels) {
+        parts.push(`<text x="${px.toFixed(1)}" y="${top - 4}" text-anchor="middle" font-size="10" style="fill:${markColor(mark)}">${esc(mark)}×</text>`);
+    }
+
+    for (const p of points) {
+        const cx = x(p.ply);
+        if (p.movedBy) {
+            parts.push(`<rect x="${(cx - 2.5).toFixed(1)}" y="${y(0) + 3}" width="5" height="5" style="fill:${markColor(p.movedBy)}"`
+                + `${p.drop ? ' stroke="#ff4d5e" stroke-width="2"' : ''}/>`);
+        }
+        const w = (CHART_W - left - M.r) / maxX;
+        parts.push(`<rect x="${(cx - w / 2).toFixed(1)}" y="${top}" width="${w.toFixed(1)}" height="${ph + 10}" fill="transparent">`
+            + `${p.title ? `<title>${esc(p.title)}</title>` : ''}</rect>`);
+    }
+    return `<svg viewBox="0 0 ${CHART_W} ${height}" role="img" aria-label="${esc(ariaLabel)}">${parts.join('')}</svg>`;
+}

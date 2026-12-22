@@ -2,11 +2,14 @@
 // - 局面の解析結果のキャッシュ (同じ局面は 1 回だけ解析する。対局中の形勢の解析結果も引き継ぐ)
 // - 手順の再生、各手の候補手の評価、打った手の分類、ターニングポイントの抽出
 // - 解析の順番の管理 (表示中の局面を優先し、残りは裏で順に解析する)
-// 局面の解析そのもの (αβ → 勝率) は呼び出し側から analyze 関数として渡す (ブラウザでは ai.js の analyzePosition)。
+// 局面の解析そのもの (勝率の推定) は呼び出し側から analyze 関数として渡す
+// (ブラウザでは、2 人対戦は ai.js の analyzePosition、3 人以上は analyzeMpPosition)。
+// 3 人以上の勝率は、残り人数の等分を 50% とした値 (winrate.js の evenProb) にしてから、2 人対戦と同じ基準にかける。
 // 仕様: 分析機能_要件定義.md
 
 import { createState, currentMark, getValidMoves, applyMove } from './rules.js';
 import { ANALYSIS } from './gameConfig.js';
+import { evenProb, aliveCount } from './winrate.js';
 
 // ---------- 局面のキーと解析結果のキャッシュ ----------
 
@@ -37,14 +40,16 @@ export function requestAnalysis(cache, state, analyze) {
 // ---------- 局面の評価 ----------
 
 // 局面の評価を、マークごとの勝率に直したもの。
-// result: analyzePosition の戻り値 (局面の手番から見た値)。終局の局面では使わない (null でよい)
+// result: analyzePosition の戻り値 (局面の手番から見た値)。3 人以上は analyzeMpPosition の戻り値 ({ マーク: 勝率 })。
+//   終局の局面では使わない (null でよい)
 // 戻り値: { prob: { マーク: 勝率 }, solved, winner (読み切り / 終局で勝つ側。不明なら null), final, depth }
 export function toEval(state, result) {
-    const [a, b] = state.marks;
     if (state.status === 'finished') {
         const w = state.winner;
-        return { prob: { [a]: w === a ? 1 : 0, [b]: w === b ? 1 : 0 }, solved: true, winner: w, final: true, depth: 0 };
+        return { prob: Object.fromEntries(state.marks.map(m => [m, w === m ? 1 : 0])), solved: true, winner: w, final: true, depth: 0 };
     }
+    if (state.marks.length > 2) return { prob: { ...result }, solved: false, winner: null, final: false, depth: 0 };
+    const [a, b] = state.marks;
     const mover = currentMark(state);
     const other = mover === a ? b : a;
     const p = result.moverWinProb;
@@ -89,15 +94,16 @@ export function gradeByLoss(loss, spread, t = ANALYSIS.grade) {
 
 // 1 回の手の選択のまとめ。
 // cands: [{ prob (打った側から見た勝率), solvedWin, solvedLoss }]、playedIndex: 打った手の添字
-// randomFirst: CPU の初手 (仕様でランダム)
-// 戻り値: { best, worst, spread, loss, bestIndices, grade, decided (全候補の勝敗が読み切りで同じ) }
-export function summarizeChoice(cands, playedIndex, { randomFirst = false } = {}) {
+// randomFirst: CPU の初手 (仕様でランダム)。players: 選ぶ局面の、脱落していない人数
+// 戻り値: { best, worst (勝率), spread, loss (分類に使う値。2 人戦の尺度), shownSpread, shownLoss (勝率の差そのまま),
+//           bestIndices, grade, decided (全候補の勝敗が読み切りで同じ) }
+export function summarizeChoice(cands, playedIndex, { randomFirst = false, players = 2 } = {}) {
     const probs = cands.map(c => c.prob);
     const best = Math.max(...probs);
     const worst = Math.min(...probs);
-    const spread = best - worst;
     const played = cands[playedIndex];
-    const loss = best - played.prob;
+    const spread = evenProb(best, players) - evenProb(worst, players);
+    const loss = evenProb(best, players) - evenProb(played.prob, players);
     const bestIndices = probs.flatMap((p, i) => (p === best ? [i] : []));
     const allLoss = cands.every(c => c.solvedLoss);
     const allWin = cands.every(c => c.solvedWin);
@@ -107,7 +113,10 @@ export function summarizeChoice(cands, playedIndex, { randomFirst = false } = {}
     else if (allLoss) grade = 'lost';
     else if (played.solvedLoss && cands.some(c => c.solvedWin)) grade = 'missed';
     else grade = gradeByLoss(loss, spread);
-    return { best, worst, spread, loss, bestIndices, grade, decided: allLoss || allWin };
+    return {
+        best, worst, spread, loss, shownSpread: best - worst, shownLoss: best - played.prob,
+        bestIndices, grade, decided: allLoss || allWin,
+    };
 }
 
 // ---------- ターニングポイント ----------
@@ -135,8 +144,8 @@ export function turningPoints(choices, { minIndex = ANALYSIS.turning.minIndex, m
 // ---------- 対局全体の分析 ----------
 
 // moves: 各手の [行, 列] から、局面の並び (0 手目 = 開始局面 … n 手目 = 終局) を作る
-export function replay(size, moves) {
-    let state = createState(size, 2);
+export function replay(size, moves, players = 2) {
+    let state = createState(size, players);
     const states = [state];
     for (const [r, c] of moves) {
         const next = applyMove(state, r, c);
@@ -147,14 +156,14 @@ export function replay(size, moves) {
     return states;
 }
 
-// 終わった 2 人対局の分析。
-//   size, moves: 盤面サイズと手順
+// 終わった対局の分析。
+//   size, moves, players: 盤面サイズ・手順・人数
 //   analyze(state): 局面を解析する関数 (Promise)。cache: requestAnalysis のキャッシュ (対局中のものを引き継ぐ)
 //   randomFirstMarks: 初手がランダムな CPU のマーク (配列。CPU の席が無ければ空)
 //   onUpdate(): 解析が 1 つ進むたびに呼ばれる
 // 局面 k (= k 手目を打った後) で k+1 手目を選ぶ。ステップ k = 0 … n-1 が手の選択、ステップ n が終局。
-export function createReview({ size, moves, analyze, cache = new Map(), randomFirstMarks = [], onUpdate = () => { } }) {
-    const states = replay(size, moves);
+export function createReview({ size, moves, analyze, players = 2, cache = new Map(), randomFirstMarks = [], onUpdate = () => { } }) {
+    const states = replay(size, moves, players);
     const n = moves.length;
 
     // 各ステップの候補手と、打った後の局面
@@ -167,7 +176,7 @@ export function createReview({ size, moves, analyze, cache = new Map(), randomFi
         const playedIndex = legal.findIndex(([r, c]) => r === pr && c === pc);
         const children = legal.map(([r, c], i) => (i === playedIndex ? states[k + 1] : applyMove(state, r, c)));
         const randomFirst = randomFirstMarks.includes(mover) && state.lastMove[mover] === null;
-        steps.push({ ply: k, state, mover, legal, children, playedIndex, randomFirst });
+        steps.push({ ply: k, state, mover, legal, children, playedIndex, randomFirst, players: aliveCount(state) });
     }
 
     // 解析が必要な局面 (対局中のもの) を重複なく。進捗の分母
@@ -199,7 +208,7 @@ export function createReview({ size, moves, analyze, cache = new Map(), randomFi
             failed: !evalOf(st.children[i]) && isDone(st.children[i]),
         }));
         const complete = cands.every(c => c.prob !== null);
-        const choice = complete ? summarizeChoice(cands, st.playedIndex, { randomFirst: st.randomFirst }) : null;
+        const choice = complete ? summarizeChoice(cands, st.playedIndex, { randomFirst: st.randomFirst, players: st.players }) : null;
         return { ...st, cands, complete, choice, pending: cands.some(c => c.prob === null && !c.failed) };
     }
 
@@ -250,11 +259,13 @@ export function createReview({ size, moves, analyze, cache = new Map(), randomFi
             // そのターンによる勝率の変動 = 打つ前の局面と打った後の局面 (グラフの隣り合う 2 点) の勝率の差
             const before = evalOf(states[s.ply]);
             const after = evalOf(states[s.ply + 1]);
-            const swing = before && after ? Math.abs(after.prob[s.mover] - before.prob[s.mover]) : 0;
-            choices.push({ ply: s.ply, count: s.cands.length, spread: s.choice.spread, swing, decided: s.choice.decided, randomFirst: s.randomFirst });
+            const known = before && after;
+            const swing = known ? Math.abs(evenProb(after.prob[s.mover], s.players) - evenProb(before.prob[s.mover], s.players)) : 0;
+            const shownSwing = known ? Math.abs(after.prob[s.mover] - before.prob[s.mover]) : 0;
+            choices.push({ ply: s.ply, count: s.cands.length, spread: s.choice.spread, swing, shownSwing, decided: s.choice.decided, randomFirst: s.randomFirst });
         }
         const turning = turningPoints(choices);
-        return { counts, turning: turning.map(c => c.ply), turningInfo: Object.fromEntries(turning.map(c => [c.ply, { index: c.index, swing: c.swing }])) };
+        return { counts, turning: turning.map(c => c.ply), turningInfo: Object.fromEntries(turning.map(c => [c.ply, { index: c.index, swing: c.shownSwing }])) };
     }
 
     function progress() {
@@ -288,10 +299,13 @@ export function createReview({ size, moves, analyze, cache = new Map(), randomFi
 // ---------- 逆転の演出の判定 ----------
 
 // 打った人の勝率 (0〜1) が before → after に変わった手で、逆転の演出 (fx.js の swing) を流すか。
-// opts: { minGain, fromBelow, toAtLeast } (gameConfig.js の FX.swing)。どちらかの勝率が分からなければ流さない
-export function isReversal(before, after, { minGain, fromBelow, toAtLeast }) {
+// opts: { minGain, fromBelow, toAtLeast } (gameConfig.js の FX.swing)。どちらかの勝率が分からなければ流さない。
+// players: 打つ前の局面の、脱落していない人数
+export function isReversal(before, after, { minGain, fromBelow, toAtLeast }, players = 2) {
     if (!Number.isFinite(before) || !Number.isFinite(after)) return false;
-    return after - before >= minGain && before < fromBelow && after >= toAtLeast;
+    const from = evenProb(before, players);
+    const to = evenProb(after, players);
+    return to - from >= minGain && from < fromBelow && to >= toAtLeast;
 }
 
 // ---------- クリティカルの演出の判定 ----------
@@ -302,15 +316,15 @@ export function isReversal(before, after, { minGain, fromBelow, toAtLeast }) {
 //   - 分析の「好手」(ほぼ最善で、選択肢の幅が greatSpread 以上) で、どの手でも勝敗が同じ局面 (decided) ではない
 //   - 勝率の幅が minSpread 以上
 //   - 悪手 (最善より badLoss ポイント以上悪い) が候補手の minBadShare 以上、最善に近い手が maxGoodShare 以下
-export function criticalChoice(cands, playedIndex, { minSpread, minBadShare, maxGoodShare }) {
+export function criticalChoice(cands, playedIndex, { minSpread, minBadShare, maxGoodShare }, players = 2) {
     if (cands.length < 2 || cands.some(c => !Number.isFinite(c.prob))) return null;
-    const choice = summarizeChoice(cands, playedIndex);
+    const choice = summarizeChoice(cands, playedIndex, { players });
     if (choice.grade !== 'great' || choice.decided || choice.spread < minSpread) return null;
     const S = choice.spread * 100;
     const bad = [];
     let good = 0;
     cands.forEach((c, i) => {
-        const L = (choice.best - c.prob) * 100;
+        const L = (evenProb(choice.best, players) - evenProb(c.prob, players)) * 100;
         if (L >= ANALYSIS.grade.badLoss) bad.push(i);
         if (isNearBest(L, S)) good++;
     });
@@ -318,10 +332,11 @@ export function criticalChoice(cands, playedIndex, { minSpread, minBadShare, max
     return { choice, bad };
 }
 
-// 2 人対戦の局面 state で、手番の人が置けるマスをすべて打ってみて、打った後の局面を解析する (キャッシュを使う)。
-// 戻り値: { mover, legal: 置けるマス, cands: 候補手 (summarizeChoice と同じ形、mover から見た勝率) }。解析に失敗したら null
+// 局面 state で、手番の人が置けるマスをすべて打ってみて、打った後の局面を解析する (キャッシュを使う)。
+// 戻り値: { mover, players: 脱落していない人数, legal: 置けるマス, cands: 候補手 (summarizeChoice と同じ形、mover から見た勝率) }。
+// 解析に失敗したら null
 export async function analyzeCandidates({ cache, state, analyze }) {
-    if (state.status !== 'playing' || state.marks.length !== 2) return null;
+    if (state.status !== 'playing') return null;
     const mover = currentMark(state);
     const legal = getValidMoves(state, mover);
     const children = legal.map(([r, c]) => applyMove(state, r, c));
@@ -336,19 +351,19 @@ export async function analyzeCandidates({ cache, state, analyze }) {
         const e = cache.get(positionKey(s));
         return candidateOf(e?.result ? toEval(s, e.result) : null, mover);
     });
-    return { mover, legal, cands };
+    return { mover, players: aliveCount(state), legal, cands };
 }
 
 const indexOfMove = (legal, [r, c]) => legal.findIndex(([lr, lc]) => lr === r && lc === c);
 
-// 2 人対戦の局面 before で move を打った選択が、クリティカルか。候補手を打った後の局面をすべて解析して判定する。
+// 局面 before で move を打った選択が、クリティカルか。候補手を打った後の局面をすべて解析して判定する。
 // 戻り値: criticalChoice の結果に { cells: 悪手のマス [[行, 列], …] } を付けたもの。違えば null (解析に失敗したときも null)
 export async function judgeCritical({ cache, before, move, analyze, opts }) {
     const found = await analyzeCandidates({ cache, state: before, analyze });
     if (!found) return null;
     const playedIndex = indexOfMove(found.legal, move);
     if (playedIndex < 0) return null;
-    const verdict = criticalChoice(found.cands, playedIndex, opts);
+    const verdict = criticalChoice(found.cands, playedIndex, opts, found.players);
     return verdict && { ...verdict, cells: verdict.bad.map(i => found.legal[i]) };
 }
 
@@ -361,31 +376,34 @@ export async function judgeCritical({ cache, before, move, analyze, opts }) {
 // パターン ①: 相手の手が悪手 (勝ち逃しを含む) で、その手でプレイヤーの勝率が逆転の条件を満たした (isReversal(before, after))
 // パターン ②: プレイヤーの選択肢に、逆転の条件を満たす手がある (isReversal(after, その手を打った後))
 // どちらかを満たせば { blunder: ① か, gain: ① の上がり幅, reversals: ② の手の添字の配列 }、どちらも満たさなければ null
-export function chanceVerdict({ oppGrade, before, after, options }, opts) {
-    const blunder = (oppGrade === 'bad' || oppGrade === 'missed') && isReversal(before, after, opts);
-    const reversals = options.flatMap((p, i) => (isReversal(after, p, opts) ? [i] : []));
+//   oppPlayers / players: 相手が打つ前 / 打った後の局面の、脱落していない人数
+export function chanceVerdict({ oppGrade, before, after, options, players = 2, oppPlayers = players }, opts) {
+    const blunder = (oppGrade === 'bad' || oppGrade === 'missed') && isReversal(before, after, opts, oppPlayers);
+    const reversals = options.flatMap((p, i) => (isReversal(after, p, opts, players) ? [i] : []));
     if (!blunder && reversals.length === 0) return null;
     return { blunder, gain: blunder ? after - before : 0, reversals };
 }
 
-// 2 人対戦で、相手が局面 before から move を打って局面 state になったときのチャンスの判定 (chanceVerdict)。
+// 相手 (直前に打った人) が局面 before から move を打って局面 state になったときのチャンスの判定 (chanceVerdict)。
 // probBefore / probAfter: プレイヤー (state の手番の人) の、before / state の勝率 (形勢の解析の値)。
 // 相手の候補手 (① で悪手かを見る) とプレイヤーの候補手 (②) を解析する。
 // 戻り値: chanceVerdict の結果に { cells: ② の手のマス } を付けたもの。違えば null (解析に失敗したときも null)
 export async function judgeChance({ cache, before, move, state, probBefore, probAfter, analyze, opts }) {
     if (state.status !== 'playing' || !Number.isFinite(probAfter)) return null;
+    const oppPlayers = aliveCount(before);
+    const players = aliveCount(state);
     const [opp, mine] = await Promise.all([
         // ① の判定に相手の候補手が要るのは、勝率が逆転の条件を満たしたときだけ
-        isReversal(probBefore, probAfter, opts) ? analyzeCandidates({ cache, state: before, analyze }) : null,
+        isReversal(probBefore, probAfter, opts, oppPlayers) ? analyzeCandidates({ cache, state: before, analyze }) : null,
         analyzeCandidates({ cache, state, analyze }),
     ]);
     if (!mine) return null;
     let oppGrade = null;
     if (opp) {
         const playedIndex = indexOfMove(opp.legal, move);
-        if (playedIndex >= 0 && opp.cands.every(c => c.prob !== null)) oppGrade = summarizeChoice(opp.cands, playedIndex).grade;
+        if (playedIndex >= 0 && opp.cands.every(c => c.prob !== null)) oppGrade = summarizeChoice(opp.cands, playedIndex, { players: oppPlayers }).grade;
     }
     const options = mine.cands.map(c => c.prob);
-    const verdict = chanceVerdict({ oppGrade, before: probBefore, after: probAfter, options }, opts);
+    const verdict = chanceVerdict({ oppGrade, before: probBefore, after: probAfter, options, players, oppPlayers }, opts);
     return verdict && { ...verdict, cells: verdict.reversals.map(i => mine.legal[i]) };
 }

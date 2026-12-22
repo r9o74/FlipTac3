@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createState, applyMove, getValidMoves, currentMark } from '../js/rules.js';
 import {
     NUM_PLANES, MAX_PLAYERS, newMpPos, mpPosFromState, scanMoves, applyToPos, encode, search,
-    terminalUtility, utilitiesFromOutputs,
+    terminalUtility, utilitiesFromOutputs, seatWinProbs,
 } from '../js/lv4-mp.js';
 
 // training/tools/gen_lv4_mp_vectors.py が作る (Python の engine_mp / features_mp / mcts_mp の出力)
@@ -165,4 +165,32 @@ test('utilitiesFromOutputs: 生存中の席だけで softmax する', () => {
     assert.ok(Math.abs(v[0] - (0.5 + 0.05)) < 1e-12);
     assert.ok(Math.abs(v[1] - (0.5 + 0.05)) < 1e-12); // 絶対席 0
     assert.ok(Math.abs(v[2] - 0.05) < 1e-12);         // 絶対席 1 は脱落済み
+});
+
+test('seatWinProbs: 絶対席の順に返し、脱落した席と置けるマスが無い席は 0', () => {
+    // 5×5、3 人。席 1 は左上の角に閉じ込められている (脱落の記録はまだ無い = rules.js の deferred と同じ状態)
+    const pos = newMpPos(5, 3);
+    const put = (p, i) => { pos.cells[i] = p + 1; };
+    put(1, 0);
+    for (const i of [1, 2, 5, 6, 10]) put(0, i);
+    put(1, 12); // ジャンプの着地先 (0,2)・(2,0) は埋まっている
+    pos.head[0] = 10;
+    pos.head[1] = 0;
+    pos.turn = 2;
+    // 相対席 0 (= 席 2) のロジットを ln 3 にする → 席 2 : 席 0 = 3 : 1
+    const probs = seatWinProbs(pos, [Math.log(3), 0, 100, 0, 0]);
+    assert.ok(Math.abs(probs[0] - 0.25) < 1e-12);
+    assert.equal(probs[1], 0);
+    assert.ok(Math.abs(probs[2] - 0.75) < 1e-12);
+    // 脱落した席も 0
+    pos.elim[0] = 3;
+    assert.deepEqual(seatWinProbs(pos, [0, 0, 0, 0, 0]), [0, 0, 1]);
+});
+
+test('seatWinProbs: 較正の温度で割り、手番の席にだけ moverBias を足す', () => {
+    const pos = newMpPos(5, 3);
+    pos.turn = 1;
+    // ロジットはすべて 0。手番 (席 1) に -T ln 2 を足すと、席 1 : 他 = 1 : 2
+    const probs = seatWinProbs(pos, [0, 0, 0, 0, 0], { temperature: 2, moverBias: -2 * Math.log(2) });
+    assert.ok([0.4, 0.2, 0.4].every((v, i) => Math.abs(probs[i] - v) < 1e-12), String(probs));
 });

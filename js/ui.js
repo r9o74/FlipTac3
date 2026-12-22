@@ -4,6 +4,7 @@ import { currentMark, isValidMove, isPerimeter, MARKS } from './rules.js';
 import { setupRulesHelp } from './rules-help.js';
 import { shatterPieces, area, centroid, crackPlan, shardsFromCrack } from './shatter.js';
 import { ADVANTAGE_BAR, FX } from './gameConfig.js';
+import { evenProb } from './winrate.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -357,10 +358,13 @@ export function renderAdvantage(marks, probs) {
             return seg;
         }));
     }
+    // 明るさは、残っている人数の等分 (1/n) が 2 人戦の 50% と同じになるように換算する (2 人なら勝率そのまま)
+    const n = Math.max(2, marks.filter(m => probs[m] > 0).length);
     for (const seg of bar.children) {
         const mark = seg.dataset.mark;
         const p = probs[mark];
-        const t = (Math.min(ADV_HIGH, Math.max(ADV_LOW, p)) - ADV_LOW) / (ADV_HIGH - ADV_LOW);
+        const even = evenProb(p, n);
+        const t = (Math.min(ADV_HIGH, Math.max(ADV_LOW, even)) - ADV_LOW) / (ADV_HIGH - ADV_LOW);
         const k = ADV_DIM + (1 - ADV_DIM) * t;
         markRgbCache[mark] ??= markRgb(mark);
         const [r, g, b] = markRgbCache[mark].map(c => Math.round(c * k * 0.8));
@@ -1003,13 +1007,21 @@ export function fxSwingBar(marks, mover, probs) {
     for (const seg of bar.children) seg.classList.toggle('is-surge', seg.dataset.mark === mover);
 }
 
+// 演出の火花と数字を出す位置 (バーの左端からの割合): mark の区間の伸びる側の端。左端の人は右の端、右端の人は左の端、
+// 間の人は中央 (2 人なら 2 つの区間の境目)
+function segmentEdge(marks, probs, mark) {
+    const i = marks.indexOf(mark);
+    const start = marks.slice(0, i).reduce((sum, m) => sum + probs[m], 0);
+    return i === 0 ? probs[mark] : i === marks.length - 1 ? start : start + probs[mark] / 2;
+}
+
 // 伸びきった瞬間: バーが太くなって震え、光の筋が走り、境目から火花と「+NN%」(上がった勝率) が飛び出す
 export function fxSwingBurst(marks, mover, probs, gain) {
     if (reducedMotion()) return;
     const bar = el.advantageBar;
     flashClass(bar, 'fx-burst', FX.result.gaugeBurstMs);
     const W = el.advantageFx.clientWidth;
-    const edge = probs[marks[0]] * W; // 2 つの区間の境目 (打った人の区間の先端)
+    const edge = segmentEdge(marks, probs, mover) * W;
     spawnGaugeSparks(MARK_CLASS[mover], FX.swing.sparks, () => edge + (Math.random() - 0.5) * 24);
     if (gain >= 0.01) gaugePop(`+${Math.round(gain * 100)}%`, MARK_CLASS[mover], Math.min(W - 28, Math.max(28, edge)));
 }
@@ -1108,7 +1120,7 @@ export function fxChanceStart({ marks, player, oppMove, blunder, gain, probs }) 
         el.advantageBar.style.setProperty('--crit', color);
         if (!reducedMotion()) {
             const W = el.advantageFx.clientWidth;
-            const edge = probs[marks[0]] * W;
+            const edge = segmentEdge(marks, probs, player) * W;
             gaugePop(`+${Math.round(gain * 100)}%`, MARK_CLASS[player], Math.min(W - 28, Math.max(28, edge)));
         }
     }

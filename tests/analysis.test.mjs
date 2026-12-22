@@ -270,3 +270,73 @@ test('judgeChance: 相手の候補手とプレイヤーの候補手を解析し�
     const none = async () => ({ moverWinProb: 0.6, solved: false, value: 0, depth: 3 });
     assert.equal(await judgeChance({ cache: new Map(), before, move, state, probBefore: 0.5, probAfter: 0.4, analyze: none, opts }), null);
 });
+
+// ---------- 3 人以上 (勝率は残り人数の等分を 50% とした値で判定する) ----------
+
+test('toEval: 3 人以上は解析結果 (マークごとの勝率) をそのまま使い、終局は勝者 100%', () => {
+    const state = createState(5, 3);
+    const probs = { X: 0.5, O: 0.3, 'Δ': 0.2 };
+    assert.deepEqual(toEval(state, probs).prob, probs);
+    const done = toEval({ ...state, status: 'finished', winner: 'O' }, null);
+    assert.deepEqual(done.prob, { X: 0, O: 1, 'Δ': 0 });
+    assert.equal(done.winner, 'O');
+});
+
+test('summarizeChoice: players を渡すと、換算した値で分類する。表示用の差はそのまま', () => {
+    // 5 人の 25% → 10% は、2 人戦の尺度では 57% → 31%
+    const c = summarizeChoice([cand(0.25), cand(0.1)], 1, { players: 5 });
+    assert.equal(c.grade, 'bad');
+    assert.ok(Math.abs(c.shownLoss - 0.15) < 1e-12);
+    assert.ok(Math.abs(c.shownSpread - 0.15) < 1e-12);
+    assert.ok(c.loss > 0.26 && c.loss < 0.27);
+    assert.equal(c.best, 0.25);
+    assert.equal(summarizeChoice([cand(0.25), cand(0.1)], 1).grade, 'dubious'); // 2 人戦の尺度なら 15 ポイントの損
+});
+
+test('isReversal: players を渡すと、等分からの上がり方で判定する', () => {
+    assert.equal(isReversal(0.1, 0.35, FX.swing), false); // 2 人戦なら 35% はまだ不利
+    assert.equal(isReversal(0.1, 0.35, FX.swing, 5), true); // 5 人の 35% は 2 人戦の 68%
+    assert.equal(isReversal(0.2, 0.45, FX.swing, 4), true);
+    assert.equal(isReversal(0.34, 0.6, FX.swing, 3), false); // 打つ前がもう有利 (等分以上)
+});
+
+test('createReview: 3 人対局の全局面を解析して、手を分類する', async () => {
+    const size = 5;
+    let state = createState(size, 3);
+    const moves = [];
+    while (state.status === 'playing' && moves.length < 60) {
+        const move = getValidMoves(state, currentMark(state))[0];
+        moves.push(move);
+        state = applyMove(state, ...move);
+    }
+    assert.equal(state.status, 'finished');
+    assert.equal(replay(size, moves, 3).at(-1).winner, state.winner);
+    const analyze = async s => Object.fromEntries(s.marks.map(m => [m, s.eliminated.includes(m) ? 0 : 1 / (3 - s.eliminated.length)]));
+    let done;
+    const finished = new Promise(resolve => { done = resolve; });
+    const review = createReview({
+        size, moves, players: 3, analyze,
+        onUpdate: () => { const p = review.progress(); if (p.done === p.total) done(); },
+    });
+    review.start();
+    await finished;
+    review.stop();
+    const summary = review.summary();
+    assert.deepEqual(Object.keys(summary.counts), review.marks);
+    assert.equal(review.marks.length, 3);
+    for (let k = 0; k < review.n; k++) assert.ok(review.step(k).choice, `${k}`);
+});
+
+test('judgeCritical: 3 人以上でも候補手を解析する', async () => {
+    const before = [[0, 0], [0, 4], [4, 0]].reduce((s, m) => applyMove(s, ...m), createState(5, 3));
+    const moves = getValidMoves(before, 'X');
+    assert.ok(moves.length >= 3);
+    // 1 手目の候補だけ良く、他は大きく悪い
+    const good = moves[0];
+    const analyze = async s => {
+        const x = s.lastMove.X?.[0] === good[0] && s.lastMove.X?.[1] === good[1] ? 0.6 : 0.1;
+        return { X: x, O: (1 - x) / 2, 'Δ': (1 - x) / 2 };
+    };
+    const found = await judgeCritical({ cache: new Map(), before, move: good, analyze, opts: FX.critical });
+    assert.equal(found.cells.length, moves.length - 1);
+});

@@ -333,11 +333,26 @@ export function utilitiesFromOutputs(pos, win, placement, lam = LAMBDA) {
     return e.map((x, r) => x / total + lam * placement[r]);
 }
 
+// 形勢バー用: ネットの勝率ロジット win (相対席) から、各席 (絶対席) の推定勝率 (合計 1、順位スコアは足さない) を出す。
+// 脱落した席と、置けるマスが無い席は 0。MpPos は旧ルール (手番が回ってきたら脱落) なので、rules.js ではすでに脱落した人
+// (state.deferred) や、残り 2 人で自分を詰ませた人も「生存中」だが、置けるマスは増えないので勝つことはない。
+// calibration: 較正の値 { temperature, moverBias } (winrate.js の mpCalibration)。省略するとネットそのまま
+export function seatWinProbs(pos, win, { temperature = 1, moverBias = 0 } = {}) {
+    const { np, elim, turn } = pos;
+    const seats = Array.from({ length: np }, (_, p) => p);
+    const canWin = seats.map(p => elim[p] < 0 && scanMoves(pos, p, null) > 0);
+    const logit = p => (win[(p - turn + np) % np] + (p === turn ? moverBias : 0)) / temperature;
+    const mx = Math.max(...seats.filter(p => canWin[p]).map(logit));
+    const e = seats.map(p => (canWin[p] ? Math.exp(logit(p) - mx) : 0));
+    const total = e.reduce((a, b) => a + b, 0);
+    return e.map(x => x / total);
+}
+
 // ort のセッションから evaluate 関数を作る。ort は ort.Tensor を持つ名前空間 (ブラウザでは window.ort)。
 export function makeEvaluator(session, ort, lam = LAMBDA) {
     return async (pos) => {
         const input = new ort.Tensor('float32', encode(pos), [1, NUM_PLANES, pos.size, pos.size]);
         const out = await session.run({ input });
-        return { logits: out.policy.data, utils: utilitiesFromOutputs(pos, out.win.data, out.placement.data, lam) };
+        return { logits: out.policy.data, win: out.win.data, utils: utilitiesFromOutputs(pos, out.win.data, out.placement.data, lam) };
     };
 }

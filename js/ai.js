@@ -7,7 +7,7 @@ import { getValidMoves, getPerimeterCells, countValidMoves, placeMark, currentMa
 import { posFromState, search, selectionProbs, sampleIndex, makeEvaluator, SELECT_MODES } from './lv4.js';
 import * as mp from './lv4-mp.js';
 import { AlphaBeta } from './alphabeta.js';
-import { ANALYSIS_BUDGET, moverWinProb, paramsFor } from './winrate.js';
+import { ANALYSIS_BUDGET, shownMoverProb, paramsFor, mpCalibration, boundProbs } from './winrate.js';
 import { CPU } from './gameConfig.js';
 
 const MODEL_PATHS = {
@@ -102,15 +102,53 @@ export function isMpLevel(level) {
     return MP_LEVELS.includes(level);
 }
 
+const mpLoading = {}; // 盤面サイズ → 読み込み中の Promise (CPU の準備と形勢の解析が重なっても 1 回だけ読む)
+
 export async function loadMp(size) {
     if (!hasMp(size)) throw new Error(`No multiplayer model for ${size}x${size}`);
     if (mpEvaluators[size]) return;
+    mpLoading[size] ??= createMpEvaluator(size).finally(() => { delete mpLoading[size]; });
+    await mpLoading[size];
+}
+
+async function createMpEvaluator(size) {
     if (typeof ort === 'undefined') throw new Error('onnxruntime-web (ort) is not loaded');
     const path = MP_MODEL_PATHS[size];
     const res = await fetch(path);
     if (!res.ok) throw new Error(`${res.status} ${path}`);
     const session = await ort.InferenceSession.create(new Uint8Array(await res.arrayBuffer()));
-    mpEvaluators[size] = mp.makeEvaluator(session, ort);
+    mpEvaluators[size] = oneAtATime(mp.makeEvaluator(session, ort));
+}
+
+// CPU の探索と形勢の解析は同じセッションを使う。onnxruntime-web はセッションの同時実行を保証しないので、順番に流す
+function oneAtATime(evaluate) {
+    let tail = Promise.resolve();
+    return (pos) => {
+        const result = tail.then(() => evaluate(pos));
+        tail = result.catch(() => { });
+        return result;
+    };
+}
+
+// 3 人以上の対戦の形勢: 対局中の局面について、多人数のネットの勝率出力 (探索なし) を較正・仕上げして、各マークの推定勝率を出す。
+// 多人数の CPU がいない対局ではモデルが未読み込みなので、ここで読み込む。戻り値: { マーク: 勝率 } (合計 1)
+// 推論は画面のスレッドで動くので、候補手や分析でまとめて頼まれても固まらないように、1 局面ごとに画面に処理を返す
+let mpAnalysisTail = Promise.resolve();
+export function analyzeMpPosition(state) {
+    const result = mpAnalysisTail.then(() => new Promise(resolve => setTimeout(resolve, 0))).then(() => evaluateMpPosition(state));
+    mpAnalysisTail = result.catch(() => { });
+    return result;
+}
+
+async function evaluateMpPosition(state) {
+    if (state.marks.length < 3 || state.status !== 'playing') throw new Error('analyzeMpPosition: 3 人以上の対局中の局面のみ');
+    await loadMp(state.size);
+    const pos = mp.mpPosFromState(state);
+    const { win } = await mpEvaluators[state.size](pos);
+    // 脱落していない人は、置けるマスが無くても決着までは下限を残す (boundProbs)
+    const alive = state.marks.map(mark => !state.eliminated.includes(mark));
+    const probs = boundProbs(mp.seatWinProbs(pos, win, mpCalibration(state.size)), alive);
+    return Object.fromEntries(state.marks.map((mark, i) => [mark, probs[i]]));
 }
 
 // αβ (レベル 5): 反復深化 αβ 探索。1 手あたり timeLimitMs まで読む (5×5 は多くの局面で終局まで読み切る)
@@ -175,7 +213,7 @@ async function abRequest(size, msg, local) {
     return cpuSearch.request(size, msg, local);
 }
 
-// 形勢の解析 (調整用パネルの形勢グラフ用): 対局中の 2 人対戦の局面について、手番のプレイヤーが勝つ確率を推定する。
+// 形勢の解析 (2 人対戦の形勢バー・形勢グラフ・分析): 対局中の 2 人対戦の局面について、手番のプレイヤーが勝つ確率を推定する。
 // 解析用の Worker で、ノード数 ANALYSIS_BUDGET まで反復深化 αβ で読み、js/winrate.js で確率に変換する。
 // newGame: 新しい対局の最初の局面 (置換表を空にする)
 // 戻り値: { mark: 手番, moverWinProb, value, prev, depth, solved, nodes, ms, calibrated }
@@ -189,11 +227,9 @@ export async function analyzePosition(state, { newGame = false } = {}) {
         if (newGame) ab.clear();
         return ab.analyze(pos, budget);
     });
-    let empties = 0;
-    for (const v of pos.cells) if (v === 0) empties++;
     return {
         mark, ...a, ms: performance.now() - t0,
-        moverWinProb: moverWinProb(state.size, a, empties),
+        moverWinProb: shownMoverProb(a, pos),
         calibrated: paramsFor(state.size).calibrated,
     };
 }
