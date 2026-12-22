@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { stackedChartSvg, CHART_W } from '../js/winrate-chart.js';
+import { markIconPaths } from '../js/mark-icons.js';
 
 // 面の path (data-mark ごと) の頂点。前半が上の境界 (左 → 右)、後半が下の境界 (右 → 左)
 function bands(svg) {
@@ -39,7 +40,11 @@ test('stackedChartSvg: 局面が 1 つでも面に幅があり、0 個なら面�
 
     const out = stackedChartSvg({ marks, points: [], outs: [{ ply: 5, mark: 'O' }, { ply: 5, mark: 'Δ' }], maxPly: 8 });
     assert.equal(out.match(/stroke-dasharray/g).length, 1);
-    assert.ok(out.includes('O×') && out.includes('Δ×') && out.includes(`viewBox="0 0 ${CHART_W} 160"`));
+    // 脱落のラベルは、手番表示と同じ線画のマークと ×
+    assert.ok(out.includes(markIconPaths('O')) && out.includes(markIconPaths('Δ')) && out.includes(`viewBox="0 0 ${CHART_W} 160"`));
+    assert.equal(out.match(/>×<\/text>/g).length, 2);
+    // 線画の無いマークは文字で出す
+    assert.ok(stackedChartSvg({ marks: ['&'], points: [], outs: [{ ply: 1, mark: '&' }], maxPly: 8 }).includes('&amp;×'));
 });
 
 test('stackedChartSvg: 脱落の文字は重ならず、右端からはみ出さない', () => {
@@ -47,5 +52,5 @@ test('stackedChartSvg: 脱落の文字は重ならず、右端からはみ出さ
     const svg = stackedChartSvg({ marks: ['X', 'O', 'Δ'], points: [], outs, maxPly: 47 });
     const xs = [...svg.matchAll(/<text x="([\d.]+)" y="10"/g)].map(m => Number(m[1]));
     assert.equal(xs.length, 3);
-    assert.ok(xs.every((v, i) => (i === 0 || v - xs[i - 1] >= 15.9) && v <= CHART_W - 9), String(xs));
+    assert.ok(xs.every((v, i) => (i === 0 || v - xs[i - 1] >= 15.9) && v <= CHART_W - 4), String(xs));
 });

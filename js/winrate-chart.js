@@ -1,6 +1,8 @@
 // 形勢グラフの SVG (調整パネルの形勢グラフ js/winrate-graph.js と分析画面 js/analysis-view.js で共用)。
 // 横軸は手数 (盤上のマークの数)、縦軸は 1 人のプレイヤーから見た勝率。50% との間を、上はそのプレイヤーのマークの色、下は相手のマークの色で塗る。
 
+import { markIconPaths } from './mark-icons.js';
+
 // マークの色 (css/style.css の --mc-*)。SVG の属性には var() が使えないので style で指定する
 const MARK_VAR = { 'X': '--mc-X', 'O': '--mc-O', 'Δ': '--mc-delta', '#': '--mc-hash', '&': '--mc-amp' };
 export const markColor = mark => (MARK_VAR[mark] ? `rgb(var(${MARK_VAR[mark]}))` : '#aab');
@@ -127,7 +129,15 @@ export function stackedChartSvg({ marks, points, outs = [], maxPly, height = 160
         labels[i].at = Math.min(labels[i].at, i === labels.length - 1 ? CHART_W - 9 : labels[i + 1].at - OUT_LABEL_W);
     }
     for (const { mark, at: px } of labels) {
-        parts.push(`<text x="${px.toFixed(1)}" y="${top - 4}" text-anchor="middle" font-size="10" style="fill:${markColor(mark)}">${esc(mark)}×</text>`);
+        const color = markColor(mark);
+        const paths = markIconPaths(mark);
+        if (!paths) {
+            parts.push(`<text x="${px.toFixed(1)}" y="${top - 4}" text-anchor="middle" font-size="10" style="fill:${color}">${esc(mark)}×</text>`);
+            continue;
+        }
+        // 16×16 の線画を 9.6 の大きさで置き、右に × を添える
+        parts.push(`<g transform="translate(${(px - 8.5).toFixed(1)},${top - 12.5}) scale(0.6)" fill="none" stroke-width="3" style="stroke:${color}">${paths}</g>`
+            + `<text x="${(px + 4.5).toFixed(1)}" y="${top - 4}" text-anchor="middle" font-size="10" style="fill:${color}">×</text>`);
     }
 
     for (const p of points) {

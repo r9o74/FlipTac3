@@ -6,6 +6,7 @@
 import { chartSvg, stackedChartSvg, plyFromClientX, markColor } from './winrate-chart.js';
 import { ANALYSIS_BUDGET, evenProb } from './winrate.js';
 import { ANALYSIS } from './gameConfig.js';
+import { markIconSvg } from './mark-icons.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -224,7 +225,8 @@ function renderBoard(state, st) {
 
 // ---------- 描画 ----------
 
-const markTag = m => `<span class="an-mark ${MARK_CLASS[m]}">${esc(m)}</span>`;
+// マークは手番表示と同じ線画 (線画の無いマークは文字)
+const markTag = m => `<span class="an-mark ${MARK_CLASS[m]}">${markIconSvg(m) ?? esc(m)}</span>`;
 const who = m => `${markTag(m)} ${esc(names[m])}`;
 const gradeTag = g => `<span class="an-grade" style="color:${GRADE_INFO[g].color}">${GRADE_INFO[g].label}</span>`;
 
@@ -310,7 +312,7 @@ function renderStackedChart(turning) {
                 + '\n' + review.marks.map(m => `${m} ${state.eliminated.includes(m) ? 'OUT' : pct(ev.prob[m])}`).join(' / '),
         });
     }
-    const legend = m => `<span style="color:${markColor(m)};white-space:nowrap">■ ${esc(m)} ${esc(names[m])}</span>`;
+    const legend = m => `<span style="color:${markColor(m)};white-space:nowrap">${who(m)}</span>`;
     el.chart.innerHTML = stackedChartSvg({
         marks: review.marks, points, outs, rings, maxPly: review.n, cursor: pointOfStep(current),
         height: MULTI_CHART_HEIGHT, left: CHART.left, ariaLabel: '全員の勝率の推移',

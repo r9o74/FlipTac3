@@ -1465,6 +1465,19 @@ button.pix {
   text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
 }
 
+/* 分析画面の文の中に置く線画のマーク (js/mark-icons.js)。手番表示と同じ見た目 */
+.an-mark svg {
+  display: inline-block;
+  width: 1.3em;
+  height: 1.3em;
+  vertical-align: -0.3em;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  filter: drop-shadow(1px 1px 0 #000) drop-shadow(-1px 1px 0 #000) drop-shadow(1px -1px 0 #000) drop-shadow(-1px -1px 0 #000);
+}
+
 .an-board-wrap {
   width: 100%;
   margin-top: 10px;
