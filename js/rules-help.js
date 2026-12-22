@@ -3,6 +3,7 @@
 // ページごとの手順をループ再生する。盤面は rules.js で組み立てるので、光るマスは実際のルールと一致する。
 
 import { createState, placeMark, isValidMove } from './rules.js';
+import { setMarkIcon } from './mark-icons.js';
 
 const SIZE = 5;
 const MARK_CLASS = { 'X': 'mark-X', 'O': 'mark-O' };
@@ -164,7 +165,7 @@ export function setupRulesHelp(root, onTurn) {
     for (const m of ['X', 'O']) {
         const chip = document.createElement('div');
         chip.innerHTML = '<span class="pix__face"><span class="chip__mark"></span><span class="chip__label"></span></span>';
-        chip.querySelector('.chip__mark').textContent = m;
+        setMarkIcon(chip.querySelector('.chip__mark'), m);
         hud.appendChild(chip);
         chips[m] = { chip, label: chip.querySelector('.chip__label') };
     }

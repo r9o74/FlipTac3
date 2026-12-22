@@ -4,6 +4,7 @@ import { currentMark, isValidMove, isPerimeter, MARKS } from './rules.js';
 import { setupRulesHelp } from './rules-help.js';
 import { shatterPieces, area, centroid, crackPlan, shardsFromCrack } from './shatter.js';
 import { ADVANTAGE_BAR, FX } from './gameConfig.js';
+import { setMarkIcon } from './mark-icons.js';
 import { evenProb } from './winrate.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,6 +15,15 @@ const MARK_CLASSES = Object.values(MARK_CLASS);
 const el = {
     menuScreen: $('menu-screen'),
     gameScreen: $('game-screen'),
+    matchScreen: $('match-screen'),
+    matchCode: $('match-code'),
+    matchCount: $('match-count'),
+    matchSize: $('match-size'),
+    matchSeats: $('match-seats'),
+    matchStatus: $('match-status'),
+    matchStart: $('match-start'),
+    matchNote: $('match-note'),
+    matchLeave: $('match-leave'),
     analysisScreen: $('analysis-screen'),
     playersGroup: $('players-group'),
     seats: $('seats'),
@@ -23,7 +33,7 @@ const el = {
     sizeMax: $('size-max'),
     sizeNote: $('size-note'),
     startButton: $('start-button'),
-    soundButtons: [$('sound-toggle-menu'), $('sound-toggle-game'), $('sound-toggle-analysis')],
+    soundButtons: [$('sound-toggle-menu'), $('sound-toggle-game'), $('sound-toggle-analysis'), $('sound-toggle-match')],
     vibrateButtons: [$('vibrate-toggle-menu'), $('vibrate-toggle-game')],
     hud: $('hud'),
     advantageBar: $('advantage-bar'),
@@ -37,6 +47,22 @@ const el = {
     messageTitle: $('message-title'),
     messageBody: $('message-body'),
     messageOk: $('message-ok'),
+    messageCancel: $('message-cancel'),
+    onlineButton: $('online-button'),
+    onlineOverlay: $('online-overlay'),
+    onlineEntry: $('online-entry'),
+    onlineCreate: $('online-create'),
+    onlineSize: $('online-size-slider'),
+    onlineSizeDisplay: $('online-size-display'),
+    onlineSizeMin: $('online-size-min'),
+    onlineSizeMax: $('online-size-max'),
+    onlineJoinForm: $('online-join-form'),
+    onlineJoin: $('online-join'),
+    onlineCode: $('online-code'),
+    onlineStatus: $('online-status'),
+    onlineClose: $('online-close'),
+    clocks: $('clocks'),
+    netStatus: $('net-status'),
 };
 
 let cells = [];
@@ -49,7 +75,9 @@ let rulesHelp = null;
 // ---------- 初期化 ----------
 
 // handlers: onPlayers(人数), onSeatToggle(席), onSeatLevel(席, +1 | -1), onSize, onStart, onCell, onHome, onSound, onVibrate,
-//           onRulesOpen, onReplay, onResultMenu, onAnalyze, onPress
+//           onRulesOpen, onReplay, onResultMenu, onAnalyze, onPress,
+//           onOnlineOpen, onOnlineSize(盤面サイズ), onOnlineCreate, onOnlineJoin(入力された合言葉), onOnlineClose,
+//           onMatchAdd, onMatchRemove(席), onMatchLevel(席, +1 | -1), onMatchStart, onMatchLeave (マッチング画面)
 const RESULT_ACTIONS = { replay: 'onReplay', menu: 'onResultMenu', analyze: 'onAnalyze' };
 
 export function bindEvents(h) {
@@ -96,12 +124,46 @@ export function bindEvents(h) {
     $('rules-open-game').addEventListener('click', (e) => openRules(e.currentTarget, h));
     el.rulesClose.addEventListener('click', () => closeRules(h));
     el.rulesOverlay.addEventListener('click', (e) => { if (e.target === el.rulesOverlay) closeRules(h); });
-    el.messageOk.addEventListener('click', () => { h.onPress(); hideMessage(); });
+    el.messageOk.addEventListener('click', () => {
+        const confirm = messageConfirm;
+        h.onPress();
+        hideMessage();
+        confirm?.();
+    });
+    el.messageCancel.addEventListener('click', () => { h.onPress(); hideMessage(); });
 
+    el.onlineButton.addEventListener('click', h.onOnlineOpen);
+    el.onlineSize.addEventListener('input', () => h.onOnlineSize(Number(el.onlineSize.value)));
+    el.onlineCreate.addEventListener('click', h.onOnlineCreate);
+    el.onlineJoinForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        h.onOnlineJoin(el.onlineCode.value);
+    });
+    el.onlineCode.addEventListener('input', () => {
+        el.onlineCode.value = el.onlineCode.value.toUpperCase();
+    });
+    el.onlineClose.addEventListener('click', h.onOnlineClose);
+
+    buildMatchSeats();
+    el.matchSeats.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        const seat = btn?.closest('.seat');
+        if (!btn || btn.disabled || !seat) return;
+        const i = Number(seat.dataset.seat);
+        if (btn.classList.contains('seat__toggle')) h.onMatchAdd();
+        else if (btn.classList.contains('seat__remove')) h.onMatchRemove(i);
+        else if (btn.dataset.dir) h.onMatchLevel(i, Number(btn.dataset.dir));
+    });
+    el.matchStart.addEventListener('click', h.onMatchStart);
+    el.matchLeave.addEventListener('click', h.onMatchLeave);
 
     document.addEventListener('keydown', (e) => {
         if (!el.messageOverlay.hidden) {
             if (e.key === 'Escape') hideMessage();
+            return;
+        }
+        if (!el.onlineOverlay.hidden) {
+            if (e.key === 'Escape') h.onOnlineClose();
             return;
         }
         if (el.rulesOverlay.hidden) return;
@@ -120,9 +182,10 @@ export function bindEvents(h) {
 
 // ---------- 画面切替 / メニュー ----------
 
-// name: 'menu' | 'game' | 'analysis'
+// name: 'menu' | 'match' | 'game' | 'analysis'
 export function showScreen(name) {
     el.menuScreen.hidden = name !== 'menu';
+    el.matchScreen.hidden = name !== 'match';
     el.gameScreen.hidden = name !== 'game';
     el.analysisScreen.hidden = name !== 'analysis';
     window.scrollTo(0, 0);
@@ -227,10 +290,82 @@ export function setVibrateIcon(on, available) {
     }
 }
 
+function showLoading(button, loading) {
+    button.classList.toggle('is-loading', loading);
+    button.querySelector('.start__text').textContent = loading ? 'LOADING' : 'START';
+}
+
 export function setStartLoading(loading) {
-    el.startButton.classList.toggle('is-loading', loading);
+    showLoading(el.startButton, loading);
     el.startButton.disabled = loading;
-    el.startButton.querySelector('.start__text').textContent = loading ? 'LOADING' : 'START';
+}
+
+// ---------- マッチング画面 (オンライン対戦の部屋) ----------
+
+let matchEls = [];
+
+// 席のタイル 5 枚 (ホーム画面の席と同じ見た目)。空いた次の 1 枚は、ホストには CPU を足すボタンになる
+function buildMatchSeats() {
+    matchEls = MARKS.map((mark, i) => {
+        const seat = document.createElement('div');
+        seat.dataset.seat = String(i);
+        seat.innerHTML = '<div class="pix__face seat__face">'
+            + '<button class="seat__toggle" type="button"></button>'
+            + '<span class="seat__tag">HOST</span>'
+            + '<span class="seat__mark"></span>'
+            + '<span class="seat__label"></span>'
+            + '<span class="seat__step">'
+            + `<button class="seat__arrow" type="button" data-dir="1">${ARROW.up}</button>`
+            + `<button class="seat__arrow" type="button" data-dir="-1">${ARROW.down}</button>`
+            + '</span>'
+            + '<button class="seat__remove" type="button">×</button></div>';
+        el.matchSeats.appendChild(seat);
+        const q = sel => seat.querySelector(sel);
+        return {
+            seat, mark,
+            add: q('.seat__toggle'), tag: q('.seat__tag'), glyph: q('.seat__mark'), label: q('.seat__label'),
+            step: q('.seat__step'), up: q('[data-dir="1"]'), down: q('[data-dir="-1"]'), remove: q('.seat__remove'),
+        };
+    });
+}
+
+// view: { code, size, count: 席の数, slots: 5 枚のタイル (null は出さない),
+//           { type: 'add' } | { type: 'cpu', levelLabel, editable, canUp, canDown } | { type: 'human', me, host, away: '' | 'OFFLINE' | 'RESULT' }
+//         status: 上の 1 行 (接続の状態・自動開始まで), isHost, canStart, loading, note: START の下の 1 行 }
+export function renderMatch(view) {
+    el.matchCode.textContent = view.code;
+    el.matchSize.textContent = view.size ? `BOARD ${view.size}×${view.size}` : '';
+    el.matchCount.textContent = `${view.count}/${MARKS.length}`;
+    el.matchSeats.dataset.players = String(view.slots.filter(Boolean).length);
+    matchEls.forEach((s, i) => {
+        const v = view.slots[i];
+        s.seat.hidden = !v;
+        if (!v) return;
+        const add = v.type === 'add';
+        const cpu = v.type === 'cpu';
+        const klass = `pix seat ${add ? 'is-add' : `${MARK_CLASS[s.mark]} ${cpu ? 'is-cpu' : 'is-player'}`}`
+            + (v.me ? ' is-me' : '') + (v.away ? ' is-away' : '');
+        if (s.seat.className !== klass) s.seat.className = klass;
+        s.add.hidden = !add;
+        s.add.setAttribute('aria-label', 'CPU を追加');
+        s.tag.hidden = !v.host;
+        s.glyph.textContent = add ? '+' : s.mark;
+        s.label.textContent = add ? 'CPU' : cpu ? v.levelLabel : v.away || (v.me ? 'YOU' : 'PLAYER');
+        const editable = cpu && v.editable;
+        s.step.hidden = !editable;
+        s.remove.hidden = !editable;
+        if (!editable) return;
+        s.up.disabled = !v.canUp;
+        s.down.disabled = !v.canDown;
+        s.up.setAttribute('aria-label', `${s.mark} のCPUを強くする`);
+        s.down.setAttribute('aria-label', `${s.mark} のCPUを弱くする`);
+        s.remove.setAttribute('aria-label', `${s.mark} のCPUを外す`);
+    });
+    el.matchStatus.textContent = view.status;
+    el.matchStart.hidden = !view.isHost;
+    showLoading(el.matchStart, view.loading);
+    el.matchStart.disabled = !view.canStart || view.loading;
+    el.matchNote.textContent = view.note;
 }
 
 // ---------- 盤面 ----------
@@ -317,7 +452,7 @@ export function renderHud(state, labels, thinking, outMarks = state.eliminated, 
             + (win ? ' is-win' : '');
         const label = out ? 'OUT' : win ? 'WIN!' : isTurn ? (thinking ? 'THINK' : 'TURN') : labels[mark];
         chip.innerHTML = '<span class="pix__face"><span class="chip__mark"></span><span class="chip__label"></span></span>';
-        chip.querySelector('.chip__mark').textContent = mark;
+        setMarkIcon(chip.querySelector('.chip__mark'), mark);
         chip.querySelector('.chip__label').textContent = label;
         el.hud.appendChild(chip);
     }
@@ -401,15 +536,86 @@ function closeRules(h) {
     rulesOpener?.focus();
 }
 
-export function showMessage(title, body) {
+let messageConfirm = null; // 確認のダイアログで OK を押したときに呼ぶ (お知らせなら null)
+
+// onConfirm: 渡すと確認のダイアログになる (CANCEL が出る。OK で onConfirm を呼ぶ)。
+// 表示中にもう一度呼ぶと、後の内容に置き換わる (前の確認は取り消し)
+export function showMessage(title, body, { onConfirm = null } = {}) {
+    messageConfirm = onConfirm;
     el.messageTitle.textContent = title;
     el.messageBody.textContent = body;
+    el.messageCancel.hidden = !onConfirm;
     el.messageOverlay.hidden = false;
-    el.messageOk.focus();
+    (onConfirm ? el.messageCancel : el.messageOk).focus(); // 確認では、うっかり Enter で進まないように CANCEL を選んでおく
 }
 
 function hideMessage() {
     el.messageOverlay.hidden = true;
+    messageConfirm = null;
+}
+
+// 確認のダイアログが出ていれば取り消す (確認する必要が無くなったとき)
+export function closeConfirm() {
+    if (messageConfirm) hideMessage();
+}
+
+// オンライン対戦のダイアログ (部屋を作る / 合言葉で入る)。view: null なら閉じる。
+//   { size: 作る部屋の盤面サイズ (sizeMin〜sizeMax), status: 下の 1 行の文字, waiting: status を待機中の表示 (点滅) にするか,
+//     busy: 通信中 (ボタンを押せなくする) }
+export function renderOnline(view) {
+    const wasHidden = el.onlineOverlay.hidden;
+    el.onlineOverlay.hidden = !view;
+    if (!view) return;
+    el.onlineSize.min = String(view.sizeMin);
+    el.onlineSize.max = String(view.sizeMax);
+    el.onlineSize.value = String(view.size);
+    el.onlineSize.disabled = !!view.busy;
+    el.onlineSizeDisplay.textContent = `${view.size}×${view.size}`;
+    el.onlineSizeMin.textContent = `${view.sizeMin}×${view.sizeMin}`;
+    el.onlineSizeMax.textContent = `${view.sizeMax}×${view.sizeMax}`;
+    el.onlineCreate.disabled = !!view.busy;
+    el.onlineJoin.disabled = !!view.busy;
+    el.onlineCode.disabled = !!view.busy;
+    el.onlineStatus.textContent = view.status ?? '';
+    el.onlineStatus.classList.toggle('is-waiting', !!view.waiting);
+    el.onlineClose.querySelector('.pix__face').textContent = view.busy ? 'CANCEL' : 'CLOSE';
+    if (wasHidden) {
+        el.onlineCode.value = '';
+        el.onlineCreate.focus();
+    }
+    if (view.prefill && !el.onlineCode.value) el.onlineCode.value = view.prefill;
+}
+
+// ---------- オンライン対戦の持ち時間と接続の状態 (盤面の下) ----------
+
+// list: [{ mark, name, base: ベースの残り (手番でなければ空), extra: '+追加の残り', active: 手番, low: 残りわずか }] (席の順)。null なら隠す
+export function renderClocks(list) {
+    el.clocks.hidden = !list;
+    if (!list) return;
+    if (el.clocks.children.length !== list.length) {
+        el.clocks.replaceChildren(...list.map(() => {
+            const node = document.createElement('div');
+            node.innerHTML = '<span class="clock__mark"></span><span class="clock__name"></span>'
+                + '<span class="clock__time"><span class="clock__base"></span><span class="clock__extra"></span></span>';
+            return node;
+        }));
+    }
+    list.forEach((c, i) => {
+        const node = el.clocks.children[i];
+        const klass = `clock ${MARK_CLASS[c.mark]}${c.active ? ' is-active' : ''}${c.low ? ' is-low' : ''}`;
+        if (node.className !== klass) node.className = klass;
+        const [markNode, nameNode, timeNode] = node.children;
+        const [baseNode, extraNode] = timeNode.children;
+        setMarkIcon(markNode, c.mark);
+        for (const [target, text] of [[nameNode, c.name], [baseNode, c.base], [extraNode, c.extra]]) {
+            if (target.textContent !== text) target.textContent = text;
+        }
+    });
+}
+
+export function setNetStatus(text) {
+    el.netStatus.textContent = text;
+    el.netStatus.hidden = !text;
 }
 
 // ---------- 演出 (順番と時間の管理は fx.js。ここは要素とクラスの付け外しだけ) ----------
@@ -851,20 +1057,30 @@ export function fxBanner(text, mark, { lose = false } = {}) {
 }
 
 // 盤面中央の文字の下に、副題とボタンを出す。押せるようになるまで少し待つ (飛ばすタップで押してしまわないため)。
-// canAnalyze: ANALYZE を出すか (2 人の対局のみ)。subtitle: CPU 戦で戦った CPU のレベル (空なら出さない)
-export function showResultActions({ canAnalyze = false, subtitle = '' } = {}) {
+// canAnalyze: ANALYZE を出すか (2 人の対局のみ)。canReplay: REPLAY を出すか。
+// subtitle: CPU 戦で戦った CPU のレベル (空なら出さない)
+export function showResultActions({ canAnalyze = false, canReplay = true, subtitle = '' } = {}) {
     const banner = fxLayer?.querySelector('.fx-banner');
     if (!banner) return;
     const sub = banner.querySelector('.fx-banner__sub');
     sub.textContent = subtitle;
     sub.hidden = !subtitle;
     banner.querySelector('[data-act="analyze"]').hidden = !canAnalyze;
+    banner.querySelector('[data-act="replay"]').hidden = !canReplay;
     banner.classList.add('is-actions');
     setTimeout(() => {
         if (!banner.isConnected) return;
         banner.querySelectorAll('.fx-btn').forEach((b) => { b.disabled = false; });
-        if (!el.gameScreen.hidden) banner.querySelector('[data-act="replay"]').focus();
+        if (!el.gameScreen.hidden) banner.querySelector('.fx-btn:not([hidden])')?.focus();
     }, FX.result.actionsEnableMs);
+}
+
+// 結果のボタンの上の副題を変える (空なら隠す)。オンライン対戦で他の人の様子を出すのに使う
+export function setResultSub(text) {
+    const sub = fxLayer?.querySelector('.fx-banner__sub');
+    if (!sub) return;
+    sub.textContent = text;
+    sub.hidden = !text;
 }
 
 // 分析画面から戻ったとき: ANALYZE にフォーカス

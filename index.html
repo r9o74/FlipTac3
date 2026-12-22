@@ -84,6 +84,44 @@
 
             <button id="start-button" class="pix start" type="button"><span class="pix__face"><span
                         class="start__text">START</span></span></button>
+            <button id="online-button" class="pix dbtn online-open" type="button"><span
+                    class="pix__face">ONLINE</span></button>
+        </section>
+
+        <!-- マッチング画面 (オンライン対戦の部屋。中身は js/ui.js の renderMatch) -->
+        <section id="match-screen" class="screen screen--menu screen--match" hidden>
+            <button id="match-leave" class="icon-btn icon-btn--tl" type="button" aria-label="部屋を出る">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6"
+                    aria-hidden="true">
+                    <path d="M3 12l9-9 9 9" />
+                    <path d="M6 10v10h12V10" />
+                </svg>
+            </button>
+            <button id="sound-toggle-match" class="icon-btn icon-btn--tr" type="button" aria-label="効果音 オン/オフ">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"
+                    aria-hidden="true">
+                    <path d="M3 9v6h4l5 5V4L7 9H3z" />
+                    <path class="icon-wave" d="M16 8.5a5 5 0 0 1 0 7" />
+                    <path class="icon-slash" d="M3 3l18 18" />
+                </svg>
+            </button>
+
+            <h1 class="title title-chrome match__title">ONLINE</h1>
+            <p class="match__label">ROOM CODE</p>
+            <p id="match-code" class="match__code"></p>
+
+            <div class="settings">
+                <div class="group">
+                    <h2 class="group__label"><span>PLAYERS <span id="match-count"></span></span><span id="match-size"
+                            class="match__size"></span></h2>
+                    <div id="match-seats" class="seats" data-players="1"></div>
+                </div>
+            </div>
+
+            <p id="match-status" class="match__status" role="status" aria-live="polite"></p>
+            <button id="match-start" class="pix start" type="button"><span class="pix__face"><span
+                        class="start__text">START</span></span></button>
+            <p id="match-note" class="match__note" role="status" aria-live="polite"></p>
         </section>
 
         <!-- 対局画面 -->
@@ -128,6 +166,8 @@
             <div class="board-wrap">
                 <div id="board" class="board" role="group" aria-label="盤面"></div>
                 <div class="board-tools">
+                    <!-- オンライン対戦の持ち時間 (中身は js/ui.js の renderClocks) -->
+                    <div id="clocks" class="clocks" role="group" aria-label="持ち時間" hidden></div>
                     <button id="rules-open-game" class="icon-btn icon-btn--sm" type="button" aria-label="ルール">
                         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
                             stroke-width="2.6" aria-hidden="true">
@@ -137,6 +177,7 @@
                         </svg>
                     </button>
                 </div>
+                <p id="net-status" class="net-status" role="status" aria-live="polite" hidden></p>
             </div>
 
             <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
@@ -214,7 +255,50 @@
         </div>
     </div>
 
-    <!-- メッセージ (エラー表示用) -->
+    <!-- オンライン対戦: 部屋を作る / 合言葉で入る → マッチング画面へ (中身は js/ui.js の renderOnline) -->
+    <div id="online-overlay" class="overlay" hidden>
+        <div class="pix dialog" role="dialog" aria-modal="true" aria-labelledby="online-title">
+            <div class="pix__face dialog__face">
+                <h2 id="online-title" class="dialog__title title-chrome">ONLINE</h2>
+
+                <div id="online-entry" class="online">
+                    <!-- 部屋の盤面サイズ (ホーム画面の BOARD SIZE と同じスライダー。値の範囲は js/ui.js の renderOnline が入れる) -->
+                    <div class="group online__size">
+                        <h2 class="group__label"><label for="online-size-slider">BOARD SIZE</label></h2>
+                        <div class="size-row">
+                            <div class="size-row__slider">
+                                <input id="online-size-slider" class="slider" type="range" min="5" max="9" step="1"
+                                    value="5">
+                                <div class="size-row__ends"><span id="online-size-min">5×5</span><span
+                                        id="online-size-max">9×9</span></div>
+                            </div>
+                            <output id="online-size-display" class="size-row__value"
+                                for="online-size-slider">5×5</output>
+                        </div>
+                    </div>
+                    <button id="online-create" class="pix dbtn dbtn--primary online__create" type="button"><span
+                            class="pix__face">CREATE ROOM</span></button>
+                    <p class="online__or">OR</p>
+                    <form id="online-join-form" class="online__join" autocomplete="off">
+                        <label class="online__label" for="online-code">ROOM CODE</label>
+                        <input id="online-code" class="online__code" type="text" inputmode="text" maxlength="4"
+                            autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="----">
+                        <button id="online-join" class="pix dbtn dbtn--primary" type="submit"><span
+                                class="pix__face">JOIN</span></button>
+                    </form>
+                </div>
+
+                <p id="online-status" class="online__status" role="status" aria-live="polite"></p>
+
+                <div class="dialog__actions">
+                    <button id="online-close" class="pix dbtn" type="button"><span
+                            class="pix__face">CLOSE</span></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- メッセージ (エラーやお知らせ。確認のときは CANCEL も出す) -->
     <div id="message-overlay" class="overlay" hidden>
         <div class="pix dialog" role="alertdialog" aria-modal="true" aria-labelledby="message-title"
             aria-describedby="message-body">
@@ -222,6 +306,8 @@
                 <h2 id="message-title" class="dialog__title"></h2>
                 <p id="message-body" class="dialog__text"></p>
                 <div class="dialog__actions">
+                    <button id="message-cancel" class="pix dbtn" type="button" hidden><span
+                            class="pix__face">CANCEL</span></button>
                     <button id="message-ok" class="pix dbtn dbtn--primary" type="button"><span
                             class="pix__face">OK</span></button>
                 </div>

@@ -67,6 +67,11 @@ function snapLevel(level, players, size) {
     return best;
 }
 
+// 保存やオンラインの部屋にあるレベルを、今の人数と盤面サイズで使えるレベルに直す
+export function effectiveLevel(level, players, size) {
+    return snapLevel(convertLevel(level, isMpLevel(level) ? 3 : 2, players === 2 ? 2 : 3), players === 2 ? 2 : 3, size);
+}
+
 // ---------- サイズ ----------
 
 export function hasCpu(s) {
@@ -191,16 +196,20 @@ export function activeSeats(s) {
     return s.seats.slice(0, s.players).map((seat, i) => ({ mark: MARKS[i], cpu: seat.cpu, level: seat.level }));
 }
 
-// CPU の席が使うモデルの種類 (読み込みが要るもの): 'lv3' / 'lv4' / 'mp'
-export function requiredModels(s) {
+// レベルの CPU が使うモデルの種類 (読み込みが要るもの): 'lv3' / 'lv4' / 'mp'
+export function modelsFor(levels) {
     const need = new Set();
-    for (const { cpu, level } of activeSeats(s)) {
-        if (!cpu) continue;
+    for (const level of levels) {
         if (isMpLevel(level)) need.add('mp');
         else if (level === 3) need.add('lv3');
         else if (level === 4 || level === 6) need.add('lv4');
     }
     return [...need];
+}
+
+// CPU の席が使うモデルの種類
+export function requiredModels(s) {
+    return modelsFor(activeSeats(s).filter(seat => seat.cpu).map(seat => seat.level));
 }
 
 // メニューの表示用。levelLabel は gameConfig.js の CPU.levelLabels

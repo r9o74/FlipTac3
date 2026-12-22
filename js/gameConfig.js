@@ -236,6 +236,14 @@ export const MENU = Object.freeze({
     sizeMax: 9,
 });
 
+// ---------- オンライン対戦 (online.js) ----------
+export const ONLINE = Object.freeze({
+    // 部屋サーバー (server/) の URL。公開したら workers.dev などの URL を入れる (例: 'https://fliptac-rooms.<アカウント>.workers.dev')。
+    // 空のときは、ページと同じホストの 8787 番 (server/ の npm run dev) につなぐ
+    serverUrl: '',
+    devPort: 8787,
+});
+
 // ---------- 形勢バー (ui.js) ----------
 // マークの区間の明るさ: 勝率が low 以下で最も暗く (マーク色 × dim)、high 以上でマーク色そのもの。間は線形
 // low と high は 2 人戦の勝率。3 人以上が残っている局面では、等分 (1/n) が 0.5 になるように換算してから比べる (ui.js)

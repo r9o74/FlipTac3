@@ -631,6 +631,249 @@ button.pix {
   }
 }
 
+/* ONLINE (START の下)。後ろにある .dbtn (flex: 1) に負けないよう .dbtn と重ねて指定する */
+.dbtn.online-open {
+  flex: none;
+  width: 100%;
+  height: 46px;
+  margin-top: 14px;
+}
+
+/* ===== オンライン対戦のダイアログ ===== */
+/* タイトルの ONLINE は、メニューの FLIPTAC と同じグラデーション (.title-chrome)。
+   .dialog__title の color (シアン) に負けないよう重ねて指定し、グラデーションが文字全体に掛かるよう幅は文字に合わせる。
+   ずらしの影 (ピンクとシアン) は、ロゴより小さい文字に合わせて細くする */
+.dialog__title.title-chrome {
+  align-self: center;
+  font-size: 28px;
+  letter-spacing: 0.1em;
+  text-indent: 0.1em;
+  line-height: 1.2;
+  color: transparent;
+  filter: drop-shadow(2px 2px 0 #ff2ec4) drop-shadow(-1px -1px 0 #29e8ff);
+}
+
+.online {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.online[hidden] {
+  display: none;
+}
+
+.online .dbtn {
+  flex: none;
+}
+
+.online__size .group__label {
+  margin-bottom: 6px;
+}
+
+.online__size .size-row {
+  gap: 10px;
+}
+
+/* ダイアログは幅が狭いので、サイズの表示 (5×5〜9×9) はメニューより詰める */
+.online__size .size-row__value {
+  min-width: 3.4em;
+  font-size: 14px;
+}
+
+.online__or {
+  margin: 2px 0;
+  text-align: center;
+  font-size: 10px;
+  color: var(--c-muted);
+}
+
+.online__join {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.online__label {
+  margin: 0;
+  text-align: center;
+  font-size: 10px;
+  color: var(--c-cyan);
+}
+
+.online__code {
+  width: 100%;
+  height: 52px;
+  padding: 0;
+  border: 2px solid var(--c-line);
+  border-radius: 0;
+  background: rgba(5, 0, 13, 0.6);
+  color: var(--c-text);
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.online__code:focus {
+  outline: 2px solid var(--c-cyan);
+  outline-offset: 2px;
+}
+
+.online__status {
+  min-height: 1.8em;
+  margin: 0;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.8;
+  color: var(--c-pink);
+}
+
+.online__status.is-waiting {
+  color: var(--c-cyan);
+  animation: blink 0.9s infinite;
+}
+
+/* ===== マッチング画面 (オンライン対戦の部屋) ===== */
+.match__title {
+  font-size: 34px;
+}
+
+.match__label {
+  margin: 26px 0 8px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--c-cyan);
+}
+
+.match__code {
+  margin: 0;
+  font-size: 30px;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  color: #fff;
+  user-select: all;
+}
+
+.screen--match .settings {
+  margin-top: 28px;
+}
+
+.match__size {
+  color: var(--c-pink);
+}
+
+.match__status {
+  min-height: 1.8em;
+  margin: 18px 0 0;
+  font-size: 10px;
+  line-height: 1.8;
+  color: var(--c-cyan);
+  text-align: center;
+}
+
+.screen--match .start {
+  margin-top: 10px;
+}
+
+.start[hidden] {
+  display: none;
+}
+
+.start:disabled:not(.is-loading) {
+  filter: grayscale(1) brightness(0.55);
+  cursor: default;
+}
+
+.match__note {
+  min-height: 3.6em;
+  margin: 14px 0 0;
+  font-size: 10px;
+  line-height: 1.8;
+  color: var(--c-muted);
+  text-align: center;
+}
+
+.seats[data-players="1"] .seat:nth-child(1) {
+  grid-column: 3 / span 2;
+}
+
+.seat[hidden],
+.seat__toggle[hidden],
+.seat__tag[hidden],
+.seat__step[hidden],
+.seat__remove[hidden] {
+  display: none;
+}
+
+/* ホスト以外には矢印が無いので、CPU のタイルも中央に揃える */
+.screen--match .seat.is-cpu .seat__face:has(.seat__step[hidden]) {
+  padding-right: 0;
+}
+
+/* 自分の席: 白い枠の内側にマークの色の縁を重ねて、ひと目で分かるようにする */
+.seat.is-me {
+  --frame: #fff;
+  filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px rgb(var(--mc)));
+}
+
+.seat.is-me .seat__face {
+  border-width: 4px;
+  background: rgba(var(--mc), 0.28);
+  box-shadow: inset 0 0 0 3px rgb(var(--mc));
+}
+
+.seat.is-away {
+  opacity: 0.45;
+}
+
+.seat__tag {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  font-size: 7px;
+  color: #ffd23d;
+}
+
+.seat.is-add {
+  --mc: 196, 195, 220;
+  --frame: #6b6c85;
+}
+
+.seat.is-add .seat__face {
+  border-style: dashed;
+  background: none;
+}
+
+.seat__remove {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  font-size: 14px;
+  color: #8b8fa8;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .seat__remove:hover {
+    color: var(--c-pink);
+  }
+}
+
 /* ===== 対局画面 ===== */
 .screen--game {
   justify-content: flex-start;
@@ -724,8 +967,31 @@ button.pix {
   opacity: 0.35;
 }
 
+/* 線画のマーク (js/mark-icons.js)。盤面のマークと同じように黒く縁取る */
+.chip__mark svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  filter: drop-shadow(1px 1px 0 #000) drop-shadow(-1px 1px 0 #000) drop-shadow(1px -1px 0 #000) drop-shadow(-1px -1px 0 #000);
+}
+
+/* 脱落: 打ち消し線 */
 .chip.is-out .chip__mark {
-  text-decoration: line-through;
+  position: relative;
+}
+
+.chip.is-out .chip__mark::after {
+  content: '';
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: 50%;
+  height: 2px;
+  background: currentColor;
 }
 
 @keyframes chip-pulse {
@@ -794,7 +1060,103 @@ button.pix {
 .board-tools {
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
   margin-top: 12px;
+}
+
+/* オンライン対戦の持ち時間 (盤面の下、ルールのボタンの左) と接続の状態 */
+.clocks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-right: auto;
+  min-width: 0;
+}
+
+.clocks[hidden],
+.net-status[hidden] {
+  display: none;
+}
+
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 8px;
+  color: #8d8aa8;
+  white-space: nowrap;
+}
+
+/* マーク: 盤面のタイルと同じ八角形。小さくても見分けられるように、マークの色で塗りつぶして記号を濃い色の太い線で描く
+   (線画は js/mark-icons.js) */
+.clock__mark {
+  --cut: 5px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--bg-deep);
+  background: rgb(var(--mc));
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+}
+
+.clock__mark svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+}
+
+.clock:not(.is-active) .clock__mark {
+  opacity: 0.7;
+}
+
+/* 時間: ベースはマークの色を少し薄くした色、追加 (+ を含む) は白 */
+.clock__base {
+  color: rgb(var(--mc));
+  color: color-mix(in srgb, rgb(var(--mc)) 65%, #fff);
+}
+
+.clock__extra {
+  color: #fff;
+}
+
+.clock__time {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock.is-active .clock__name {
+  color: #fff;
+}
+
+.clock.is-active .clock__time {
+  font-size: 14px;
+}
+
+/* 残りわずか: 全体を赤くして点滅させる */
+.clock.is-low .clock__time {
+  animation: blink 0.6s infinite;
+}
+
+.clock.is-low .clock__base,
+.clock.is-low .clock__extra {
+  color: #ff4d6d;
+}
+
+.net-status {
+  margin: 10px 0 0;
+  font-size: 9px;
+  color: var(--c-cyan);
+  text-align: center;
+  animation: blink 0.9s infinite;
 }
 
 .cell {
@@ -990,6 +1352,7 @@ button.pix {
   font-size: 10px;
   line-height: 1.9;
   word-break: break-all;
+  white-space: pre-line;
 }
 
 .dialog__actions {

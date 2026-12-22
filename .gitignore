@@ -1,5 +1,6 @@
 experiments/.DS_Store
 node_modules/
+server/.wrangler/
 **/FlipTac UIコンセプト (レトロドット×Y2K).html
 *.md
 !**/README.md

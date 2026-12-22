@@ -1,0 +1,25 @@
+{
+  // FlipTac 部屋サーバー。開発: npm run dev (http://localhost:8787)、公開: npm run deploy
+  "name": "fliptac-rooms",
+  "main": "src/index.js",
+  // 2026-04-07 以降: webSocketClose で close() を呼ばなくても、相手に Close フレームが返る
+  // 2026-02-24 以降: deleteAll() が alarm も一緒に消す (部屋の期限切れの処理が前提にしている)
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "LIMITERS", "class_name": "RateLimiter" }
+    ]
+  },
+  // 無料プランでは SQLite のストレージの Durable Object だけが使える
+  "exports": {
+    "Room": { "type": "durable-object", "storage": "sqlite" },
+    "RateLimiter": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "vars": {
+    // 許可するページの Origin (カンマ区切り)。空ならすべて許可。公開時は GitHub Pages などの Origin を入れる
+    "ALLOWED_ORIGINS": ""
+    // 動作確認用の倍率。TTL_SCALE: 部屋の寿命 (0.01 で 100 倍速く消える)、CLOCK_SCALE: 手番の持ち時間 (0.1 で 10 倍速い)。
+    // 通常は設定しない。`npx wrangler dev --var TTL_SCALE:0.01 --var CLOCK_SCALE:0.1` のように、起動のときだけ渡す
+  }
+}

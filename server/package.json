@@ -1,0 +1,16 @@
+{
+  "name": "fliptac-rooms",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "smoke": "node scripts/smoke.mjs",
+    "clock": "node scripts/clock.mjs http://localhost:8788",
+    "expiry": "node scripts/expiry.mjs http://localhost:8788",
+    "limits": "node scripts/limits.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.2"
+  }
+}
