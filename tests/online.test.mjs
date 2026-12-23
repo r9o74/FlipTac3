@@ -13,6 +13,7 @@ import { applyMove, createState, currentMark, getValidMoves } from '../js/rules.
 import { ROOM_TTL_MS, RATE_LIMITS, TIME_CONTROL, roomTtlMs, timeControl } from '../server/src/config.js';
 import { ipKey, limiterName } from '../server/src/limits.js';
 import { effectiveLevel } from '../js/settings.js';
+import { serverUrlFor } from '../js/online.js';
 
 test('合言葉: 正規化 (小文字・前後の空白を許し、形式外は null)', () => {
     assert.equal(normalizeCode(' ab2c '), 'AB2C');
@@ -508,4 +509,16 @@ test('制限の名前: 種類と IP の組み合わせ', () => {
     assert.equal(limiterName('createRoom', '203.0.113.7'), 'createRoom:203.0.113.7');
     assert.notEqual(limiterName('createRoom', '203.0.113.7'), limiterName('joinRoom', '203.0.113.7'));
     assert.equal(limiterName('joinRoom', null), 'joinRoom:unknown');
+});
+
+test('接続先: 公開ページは公開サーバー、手元のページは手元のサーバー', () => {
+    const url = 'https://rooms.example.workers.dev';
+    assert.equal(serverUrlFor('user.github.io', `${url}/`), url);
+    for (const host of ['localhost', '127.0.0.1', '[::1]', '[::]', '0.0.0.0', '192.168.1.5', '10.0.0.2', '172.20.1.1', 'mac.local']) {
+        assert.equal(serverUrlFor(host, url), `http://${host}:8787`, host);
+    }
+    for (const host of ['172.32.0.1', '10.example.com', 'localhost.example.com']) {
+        assert.equal(serverUrlFor(host, url), url, host);
+    }
+    assert.equal(serverUrlFor('user.github.io', ''), 'http://user.github.io:8787');
 });

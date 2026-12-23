@@ -13,7 +13,7 @@ npm run smoke          # 別のターミナルで。マッチング画面・対�
 ```
 
 クライアントは、リポジトリのルートで `python3 -m http.server 8000` を起動して、http://localhost:8000/ を開きます。
-`js/gameConfig.js` の `ONLINE.serverUrl` が空なら、クライアントは「ページと同じホストの 8787 番」につなぎます。
+手元や同じ LAN で開いたページ (localhost、192.168.x.x など) と、`js/gameConfig.js` の `ONLINE.serverUrl` が空のときは、クライアントは「ページと同じホストの 8787 番」につなぎます。それ以外のページは `ONLINE.serverUrl` につなぎます。
 (8787 はサーバー (API) の番号です。ブラウザで開いても「Not Found」と出るのは正常です。)
 
 同じ LAN のスマホから試すには、`npx wrangler dev --ip 0.0.0.0` で起動し、スマホで `http://<PC の IP>:8000/` を開きます。
@@ -108,5 +108,5 @@ node scripts/limits.mjs http://localhost:8787               # 作成 10 回・�
 ## 公開
 
 1. `npx wrangler login` で Cloudflare にログインします (無料プランで動きます)。
-2. `wrangler.jsonc` の `vars.ALLOWED_ORIGINS` に、ゲームのページの Origin を入れます (例: `https://<ユーザー名>.github.io`)。空のままだと、どのサイトからでも接続できます。
-3. `npm run deploy` を実行します。表示された URL (`https://fliptac-rooms.<アカウント>.workers.dev`) を、`js/gameConfig.js` の `ONLINE.serverUrl` に入れます。
+2. `npm run deploy` を実行します。接続を許可するページの Origin は、`package.json` の `deploy` の `--var ALLOWED_ORIGINS:...` で指定しています (ページの公開先を変えたら直します)。`npx wrangler deploy` を直接実行すると、どのサイトからでも接続できる状態で公開されます。
+3. 表示された URL (`https://fliptac-rooms.<アカウント>.workers.dev`) を、`js/gameConfig.js` の `ONLINE.serverUrl` に入れ、ページを公開し直します (main に push)。

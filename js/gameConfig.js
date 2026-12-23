@@ -238,9 +238,9 @@ export const MENU = Object.freeze({
 
 // ---------- オンライン対戦 (online.js) ----------
 export const ONLINE = Object.freeze({
-    // 部屋サーバー (server/) の URL。公開したら workers.dev などの URL を入れる (例: 'https://fliptac-rooms.<アカウント>.workers.dev')。
-    // 空のときは、ページと同じホストの 8787 番 (server/ の npm run dev) につなぐ
-    serverUrl: '',
+    // 公開した部屋サーバー (server/) の URL (例: 'https://fliptac-rooms.<アカウント>.workers.dev')。公開ページはここにつなぐ。
+    // 手元や同じ LAN で開いたページと、ここが空のときは、ページと同じホストの 8787 番 (server/ の npm run dev) につなぐ
+    serverUrl: 'https://fliptac-rooms.orthoxylenec8h10.workers.dev',
     devPort: 8787,
 });
 

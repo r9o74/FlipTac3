@@ -15,10 +15,19 @@ const GIVE_UP_MS = 10 * 60_000;      // これだけつながらなければ諦�
 const SEAT_KEY = 'fliptac.seat';
 const DEAD_SEAT = [ERRORS.notFound, ERRORS.closed, ERRORS.expired]; // この席にはもう戻れない
 
-function serverUrl() {
-    if (ONLINE.serverUrl) return ONLINE.serverUrl.replace(/\/+$/, '');
-    return `http://${location.hostname}:${ONLINE.devPort}`;
+// 手元や同じ LAN で開いたページか (location.hostname の形式)
+export function isLocalHost(hostname) {
+    return /^(localhost|\[::1?\]|.+\.local)$/.test(hostname)
+        || /^(0\.0\.0\.0|(127|10)(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/.test(hostname);
 }
+
+// hostname のページがつなぐ部屋サーバー。手元で開いたページは、公開先があっても手元のサーバーにつなぐ
+export function serverUrlFor(hostname, publicUrl = ONLINE.serverUrl) {
+    if (publicUrl && !isLocalHost(hostname)) return publicUrl.replace(/\/+$/, '');
+    return `http://${hostname}:${ONLINE.devPort}`;
+}
+
+const serverUrl = () => serverUrlFor(location.hostname);
 
 function socketUrl(code, token) {
     const url = `${serverUrl().replace(/^http/, 'ws')}/rooms/${encodeURIComponent(code)}/ws`;
@@ -72,7 +81,8 @@ function forgetSeat(token, storageNames = ['sessionStorage', 'localStorage']) {
 }
 
 const heldTokens = new Set(); // このタブで接続に使っているトークン
-const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(SEAT_KEY) : null;
+// ブラウザでだけ作る (Node のテストで読み込むと、開いたままのチャンネルがプロセスを終了させない)
+const channel = typeof window !== 'undefined' && typeof BroadcastChannel === 'function' ? new BroadcastChannel(SEAT_KEY) : null;
 channel?.addEventListener('message', (e) => {
     if (heldTokens.has(e.data?.ask)) channel.postMessage({ held: e.data.ask });
 });

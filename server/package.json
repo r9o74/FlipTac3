@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "wrangler deploy --var ALLOWED_ORIGINS:https://r9o74.github.io",
     "smoke": "node scripts/smoke.mjs",
     "clock": "node scripts/clock.mjs http://localhost:8788",
     "expiry": "node scripts/expiry.mjs http://localhost:8788",
